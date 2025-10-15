@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard - VSAS</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>Dashboard</h1>
+    <p>Welcome, <span id="current-username"></span>!</p>
+    <p><a href="/index.html">Back to Main Page</a></p>
+    <form action="/logout" method="post">
+        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
+        <button type="submit">Logout</button>
+    </form>
+    
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const username = urlParams.get('username');
+        if (username) {
+            document.getElementById('current-username').textContent = username;
+        } else {
+            document.getElementById('current-username').textContent = 'Guest';
+        }
+    </script>
+</body>
+</html>
