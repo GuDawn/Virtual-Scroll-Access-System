@@ -94,6 +94,18 @@ public class UserService {
         return Optional.empty();
     }
 
+    public void changePassword(Long userId, String oldPassword, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+
+        if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
+            throw new IllegalArgumentException("Incorrect old password.");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+    }
+    
     public User createGuestUser() {
         User guestUser = new User();
         guestUser.setUsername("guest_" + System.currentTimeMillis());
