@@ -45,6 +45,34 @@ public class UserService {
         return userRepository.findByUsername(username);
     }
 
+    public User updateUserProfile(Long userId, User updatedInfo) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+
+        if (updatedInfo.getEmail() != null) {
+            user.setEmail(updatedInfo.getEmail());
+        }
+        
+        if (updatedInfo.getFullName() != null) {
+            user.setFullName(updatedInfo.getFullName());
+        }
+        
+        if (updatedInfo.getPhone() != null) {
+            user.setPhone(updatedInfo.getPhone());
+        }
+        
+        if (updatedInfo.getCustomIdKey() != null) {
+            // check if customIdKey is unique when updating
+            Optional<User> existingUserWithSameCustomId = userRepository.findByCustomIdKey(updatedInfo.getCustomIdKey());
+            if (existingUserWithSameCustomId.isPresent() && !existingUserWithSameCustomId.get().getId().equals(userId)) {
+                throw new UserAlreadyExistsException("Custom ID Key already in use by another user.");
+            }
+            user.setCustomIdKey(updatedInfo.getCustomIdKey());
+        }
+
+        return userRepository.save(user);
+    }
+
     public List<User> getAllUsers() {
         return userRepository.findAll();
     }
