@@ -82,6 +82,33 @@ public class UserController {
         return ResponseEntity.ok(users);
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<UserDto> updateUser(@PathVariable Long id, @RequestBody UserDto userDto, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        
+        String currentUsername = authentication.getName();
+        User currentUser = userService.findByUsername(currentUsername).orElse(null);
+        
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        
+        if (!currentUser.getId().equals(id) && !"ADMIN".equals(currentUser.getUserType())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        
+        User userUpdateInfo = new User();
+        userUpdateInfo.setEmail(userDto.getEmail());
+        userUpdateInfo.setFullName(userDto.getFullName());
+        userUpdateInfo.setPhone(userDto.getPhone());
+        userUpdateInfo.setCustomIdKey(userDto.getCustomIdKey());
+        
+        User updatedUser = userService.updateUserProfile(id, userUpdateInfo);
+        return ResponseEntity.ok(convertToDto(updatedUser));
+    }
+
     @GetMapping("/profile")
     public ResponseEntity<UserDto> getCurrentUserProfile(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
