@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Register - VSAS</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>Register</h1>
+    
+    <div id="register-section">
+        <input type="text" id="register-username" placeholder="Username">
+        <input type="email" id="register-email" placeholder="Email">
+        <input type="text" id="register-fullname" placeholder="Full Name">
+        <input type="password" id="register-password" placeholder="Password">
+        <input type="password" id="register-confirm-password" placeholder="Confirm Password">
+        <button onclick="register()">Register</button>
+        <div id="register-result"></div>
+        <p><a href="/index.html">Back to Main Page</a></p>
+    </div>
+    
+    <script>
+        function register() {
+            const username = document.getElementById('register-username').value;
+            const email = document.getElementById('register-email').value;
+            const fullName = document.getElementById('register-fullname').value;
+            const password = document.getElementById('register-password').value;
+            const confirmPassword = document.getElementById('register-confirm-password').value;
+            
+            if (password !== confirmPassword) {
+                document.getElementById('register-result').innerHTML = '<p>Passwords do not match!</p>';
+                return;
+            }
+            
+            fetch('/api/users/register', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    username: username,
+                    email: email,
+                    fullName: fullName,
+                    password: password
+                })
+            })
+            .then(response => {
+                if (response.ok) {
+                    return response.json();
+                } else {
+                    throw new Error('Registration failed');
+                }
+            })
+            .then(data => {
+                document.getElementById('register-result').innerHTML = '<p>Registration successful!</p>';
+                window.location.href = '/dashboard.html?username=' + encodeURIComponent(data.username);
+            })
+            .catch(error => {
+                document.getElementById('register-result').innerHTML = '<p>Registration failed: ' + error.message + '</p>';
+            });
+        }
+    </script>
+</body>
+</html>
