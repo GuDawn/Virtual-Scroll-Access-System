@@ -22,6 +22,26 @@ gradle build
 gradle run
 ```
 
+### Running with profiles (dev vs production)
+
+This project provides two runtime configurations:
+
+- Default (production) - uses SQLite configured in `application.properties`.
+- Dev profile - uses H2 in-memory database configured in `application-dev.properties`.
+
+Run locally with H2 (dev):
+
+```bash
+# runs with the 'dev' profile which uses H2 in-memory DB
+SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun
+```
+
+Run with default profile (SQLite):
+
+```bash
+./gradlew bootRun
+```
+
 ### Test
 ```bash
 gradle test
