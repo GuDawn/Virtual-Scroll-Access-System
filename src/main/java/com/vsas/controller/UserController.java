@@ -109,6 +109,32 @@ public class UserController {
         return ResponseEntity.ok(convertToDto(updatedUser));
     }
 
+    @PostMapping("/{id}/password")
+    public ResponseEntity<Void> changePassword(@PathVariable Long id, @RequestBody ChangePasswordRequestDto changePasswordDto, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        
+        // extract current user info
+        String currentUsername = authentication.getName();
+        User currentUser = userService.findByUsername(currentUsername).orElse(null);
+        
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        
+        if (!currentUser.getId().equals(id) && !"ADMIN".equals(currentUser.getUserType())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        
+        try {
+            userService.changePassword(id, changePasswordDto.getOldPassword(), changePasswordDto.getNewPassword());
+            return ResponseEntity.ok().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+    }
+
     @GetMapping("/profile")
     public ResponseEntity<UserDto> getCurrentUserProfile(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
