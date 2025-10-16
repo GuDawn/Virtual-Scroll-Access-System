@@ -73,6 +73,13 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    public void deleteUser(Long userIdToDelete) {
+        if (!userRepository.existsById(userIdToDelete)) {
+            throw new ResourceNotFoundException("User not found with id: " + userIdToDelete);
+        }
+        userRepository.deleteById(userIdToDelete);
+    }
+
     public List<User> getAllUsers() {
         return userRepository.findAll();
     }
