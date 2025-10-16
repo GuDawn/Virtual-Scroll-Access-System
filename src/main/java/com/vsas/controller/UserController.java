@@ -109,6 +109,27 @@ public class UserController {
         return ResponseEntity.ok(convertToDto(updatedUser));
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteUser(@PathVariable Long id, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        
+        String currentUsername = authentication.getName();
+        User currentUser = userService.findByUsername(currentUsername).orElse(null);
+        
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        
+        if (!"ADMIN".equals(currentUser.getUserType())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        
+        userService.deleteUser(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{id}/password")
     public ResponseEntity<Void> changePassword(@PathVariable Long id, @RequestBody ChangePasswordRequestDto changePasswordDto, Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
