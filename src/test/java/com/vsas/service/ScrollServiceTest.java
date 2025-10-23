@@ -1,0 +1,181 @@
+package com.vsas.service;
+
+import com.vsas.constants.UserType;
+import com.vsas.entity.Scroll;
+import com.vsas.entity.User;
+import com.vsas.exception.ResourceNotFoundException;
+import com.vsas.repository.ScrollRepository;
+import com.vsas.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class ScrollServiceTest {
+
+    @Mock
+    private ScrollRepository scrollRepository;
+
+    @Mock
+    private UserRepository userRepository;
+
+    private ScrollService scrollService;
+
+    @BeforeEach
+    void setUp() {
+        scrollService = new ScrollService(scrollRepository, userRepository);
+    }
+
+    @Test
+    void addScroll_withGeneralUser_savesScroll() {
+        User uploader = new User();
+        uploader.setId(1L);
+        uploader.setUserType(UserType.GENERAL);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(uploader));
+        when(scrollRepository.save(any(Scroll.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Scroll saved = scrollService.addScroll("Scroll A", "/tmp/file.pdf", 1L);
+
+        assertEquals("Scroll A", saved.getName());
+        assertEquals("/tmp/file.pdf", saved.getFilePath());
+        assertNotNull(saved.getUploadDate());
+        assertEquals(0, saved.getDownloadCount());
+        verify(scrollRepository).save(any(Scroll.class));
+    }
+
+    @Test
+    void addScroll_withGuestUser_throwsSecurityException() {
+        User uploader = new User();
+        uploader.setId(2L);
+        uploader.setUserType(UserType.GUEST);
+        when(userRepository.findById(2L)).thenReturn(Optional.of(uploader));
+
+        assertThrows(SecurityException.class, () ->
+                scrollService.addScroll("S", "/tmp/x", 2L));
+        verify(scrollRepository, never()).save(any());
+    }
+
+    @Test
+    void addScroll_withMissingUser_throwsNotFound() {
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+        assertThrows(ResourceNotFoundException.class, () -> scrollService.addScroll("S", "/tmp/x", 99L));
+    }
+
+    @Test
+    void deleteScroll_byOwner_deletes() {
+        User owner = new User();
+        owner.setId(1L);
+        owner.setUserType(UserType.GENERAL);
+        Scroll scroll = new Scroll();
+        scroll.setId(10L);
+        scroll.setUploader(owner);
+        when(scrollRepository.findById(10L)).thenReturn(Optional.of(scroll));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner));
+
+        scrollService.deleteScroll(10L, 1L);
+        verify(scrollRepository).delete(scroll);
+    }
+
+    @Test
+    void deleteScroll_byAdmin_deletes() {
+        User owner = new User(); owner.setId(1L); owner.setUserType(UserType.GENERAL);
+        User admin = new User(); admin.setId(2L); admin.setUserType(UserType.ADMIN);
+        Scroll scroll = new Scroll(); scroll.setId(10L); scroll.setUploader(owner);
+        when(scrollRepository.findById(10L)).thenReturn(Optional.of(scroll));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(admin));
+
+        scrollService.deleteScroll(10L, 2L);
+        verify(scrollRepository).delete(scroll);
+    }
+
+    @Test
+    void deleteScroll_withoutPermission_throwsSecurity() {
+        User owner = new User(); owner.setId(1L); owner.setUserType(UserType.GENERAL);
+        User other = new User(); other.setId(3L); other.setUserType(UserType.GENERAL);
+        Scroll scroll = new Scroll(); scroll.setId(10L); scroll.setUploader(owner);
+        when(scrollRepository.findById(10L)).thenReturn(Optional.of(scroll));
+        when(userRepository.findById(3L)).thenReturn(Optional.of(other));
+
+        assertThrows(SecurityException.class, () -> scrollService.deleteScroll(10L, 3L));
+        verify(scrollRepository, never()).delete(any());
+    }
+
+    @Test
+    void updateScroll_byOwner_updatesName() {
+        User owner = new User(); owner.setId(1L); owner.setUserType(UserType.GENERAL);
+        Scroll scroll = new Scroll(); scroll.setId(10L); scroll.setUploader(owner); scroll.setName("Old");
+        when(scrollRepository.findById(10L)).thenReturn(Optional.of(scroll));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner));
+        when(scrollRepository.save(any(Scroll.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Scroll updated = scrollService.updateScroll(10L, "New Name", 1L);
+        assertEquals("New Name", updated.getName());
+    }
+
+    @Test
+    void updateScroll_byGuest_throwsSecurity() {
+        User guest = new User(); guest.setId(2L); guest.setUserType(UserType.GUEST);
+        Scroll scroll = new Scroll(); scroll.setId(10L); scroll.setUploader(guest);
+        when(scrollRepository.findById(10L)).thenReturn(Optional.of(scroll));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(guest));
+
+        assertThrows(SecurityException.class, () -> scrollService.updateScroll(10L, "x", 2L));
+    }
+
+    @Test
+    void updateScroll_notOwner_throwsSecurity() {
+        User owner = new User(); owner.setId(1L); owner.setUserType(UserType.GENERAL);
+        User other = new User(); other.setId(3L); other.setUserType(UserType.GENERAL);
+        Scroll scroll = new Scroll(); scroll.setId(10L); scroll.setUploader(owner);
+        when(scrollRepository.findById(10L)).thenReturn(Optional.of(scroll));
+        when(userRepository.findById(3L)).thenReturn(Optional.of(other));
+
+        assertThrows(SecurityException.class, () -> scrollService.updateScroll(10L, "x", 3L));
+    }
+
+    @Test
+    void getScrollAndIncrementDownload_incrementsAndSaves() {
+        Scroll scroll = new Scroll();
+        scroll.setId(5L);
+        scroll.setDownloadCount(1);
+        when(scrollRepository.findById(5L)).thenReturn(Optional.of(scroll));
+        when(scrollRepository.save(any(Scroll.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Scroll result = scrollService.getScrollAndIncrementDownload(5L);
+        assertEquals(2, result.getDownloadCount());
+    }
+
+    @Test
+    void searchScrolls_delegatesToRepository_withNormalization() {
+        when(scrollRepository.search(eq("abc"), isNull(), isNull(), any())).thenReturn(List.of());
+        scrollService.searchScrolls("  abc  ", null, null, LocalDate.now());
+        verify(scrollRepository).search(eq("abc"), isNull(), isNull(), any());
+    }
+
+    @Test
+    void getScrollStats_buildsSummary() {
+        User uploader = new User(); uploader.setId(7L); uploader.setUsername("u");
+        Scroll s = new Scroll(); s.setId(1L); s.setName("N"); s.setDownloadCount(3); s.setUploadDate(LocalDateTime.now()); s.setUploader(uploader);
+        when(scrollRepository.findAll()).thenReturn(List.of(s));
+
+        List<java.util.Map<String, Object>> stats = scrollService.getScrollStats();
+        assertEquals(1, stats.size());
+        assertEquals(1L, stats.get(0).get("scrollId"));
+        assertEquals(7L, stats.get(0).get("uploaderId"));
+        assertEquals("u", stats.get(0).get("uploaderName"));
+    }
+}
+

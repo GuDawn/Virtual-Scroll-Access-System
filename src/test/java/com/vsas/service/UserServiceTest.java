@@ -182,4 +182,118 @@ class UserServiceTest {
 
         verify(userRepository, never()).save(any(User.class));
     }
+
+    @Test
+    void registerUser_withExistingCustomIdKey_shouldThrowException() {
+        User user = new User();
+        user.setUsername("new");
+        user.setPassword("p");
+        user.setEmail("e@a");
+        user.setCustomIdKey("CID");
+
+        when(userRepository.findByUsername("new")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("e@a")).thenReturn(Optional.empty());
+        when(userRepository.existsByCustomIdKey("CID")).thenReturn(true);
+
+        assertThrows(UserAlreadyExistsException.class, () -> userService.registerUser(user));
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void findByUsername_andGetAllUsers_delegateToRepository() {
+        when(userRepository.findByUsername("u")).thenReturn(Optional.of(new User()));
+        assertTrue(userService.findByUsername("u").isPresent());
+
+        when(userRepository.findAll()).thenReturn(java.util.List.of(new User(), new User()));
+        assertEquals(2, userService.getAllUsers().size());
+    }
+
+    @Test
+    void updateUserProfile_updatesSelectableFields_andChecksCustomIdUniqueness() {
+        User existing = new User();
+        existing.setId(1L);
+        existing.setEmail("old@a");
+        existing.setFullName("Old");
+        existing.setPhone("111");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(userRepository.findByCustomIdKey("CID")).thenReturn(Optional.empty());
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+
+        User patch = new User();
+        patch.setEmail("new@a");
+        patch.setFullName("New");
+        patch.setPhone("222");
+        patch.setCustomIdKey("CID");
+
+        User updated = userService.updateUserProfile(1L, patch);
+        assertEquals("new@a", updated.getEmail());
+        assertEquals("New", updated.getFullName());
+        assertEquals("222", updated.getPhone());
+        assertEquals("CID", updated.getCustomIdKey());
+    }
+
+    @Test
+    void updateUserProfile_whenCustomIdTakenByOther_throws() {
+        User existing = new User(); existing.setId(1L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(existing));
+        User other = new User(); other.setId(2L);
+        when(userRepository.findByCustomIdKey("CID")).thenReturn(Optional.of(other));
+
+        User patch = new User(); patch.setCustomIdKey("CID");
+        assertThrows(UserAlreadyExistsException.class, () -> userService.updateUserProfile(1L, patch));
+    }
+
+    @Test
+    void deleteUser_whenAbsent_throwsNotFound() {
+        when(userRepository.existsById(9L)).thenReturn(false);
+        assertThrows(ResourceNotFoundException.class, () -> userService.deleteUser(9L));
+    }
+
+    @Test
+    void deleteUser_whenPresent_deletes() {
+        when(userRepository.existsById(3L)).thenReturn(true);
+        userService.deleteUser(3L);
+        verify(userRepository).deleteById(3L);
+    }
+
+    @Test
+    void getAllNonGuestUsers_filtersGuests() {
+        User g = new User(); g.setUserType("GUEST");
+        User a = new User(); a.setUserType("ADMIN");
+        User u = new User(); u.setUserType("GENERAL");
+        when(userRepository.findAll()).thenReturn(java.util.List.of(g, a, u));
+
+        java.util.List<User> res = userService.getAllNonGuestUsers();
+        assertEquals(2, res.size());
+        assertTrue(res.stream().allMatch(x -> !"GUEST".equals(x.getUserType())));
+    }
+
+    @Test
+    void createGuestUser_setsGuestDefaults_andSaves() {
+        when(passwordEncoder.encode(anyString())).thenReturn("enc");
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+        User guest = userService.createGuestUser();
+        assertEquals("GUEST", guest.getUserType());
+        assertEquals("enc", guest.getPassword());
+        assertTrue(guest.getUsername().startsWith("guest_"));
+    }
+
+    @Test
+    void isGuestUser_checksUserType() {
+        User guest = new User(); guest.setId(1L); guest.setUserType("GUEST");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(guest));
+        assertTrue(userService.isGuestUser(1L));
+    }
+
+    @Test
+    void updateUserType_validates_andUpdates() {
+        User u = new User(); u.setId(1L); u.setUserType("GENERAL");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(u));
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+
+        User updated = userService.updateUserType(1L, "admin");
+        assertEquals("ADMIN", updated.getUserType());
+
+        assertThrows(IllegalArgumentException.class, () -> userService.updateUserType(1L, "invalid"));
+    }
 }
