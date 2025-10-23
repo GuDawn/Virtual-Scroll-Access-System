@@ -257,7 +257,8 @@ public class UserController {
         if (!"ADMIN".equals(currentUser.getUserType())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-
+        
+        // only allow admin to create admin or general users
         String desiredType = (userTypeParam == null || userTypeParam.isBlank())
                 ? "GENERAL"
                 : userTypeParam.trim().toUpperCase();
