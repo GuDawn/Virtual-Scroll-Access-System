@@ -24,7 +24,6 @@ import java.nio.file.Paths;
 import java.util.List;
 import java.util.Optional;
 
-import java.util.List;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -87,7 +86,6 @@ public class ScrollController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         
-        // 检查是否为GUEST用户，如果是则拒绝下载
         String username = authentication.getName();
         Optional<User> user = userService.findByUsername(username);
         if (user.isPresent() && UserType.GUEST.equals(user.get().getUserType())) {
@@ -135,7 +133,27 @@ public class ScrollController {
                                     @RequestParam("requestingUserId") Long requestingUserId) {
         scrollService.deleteScroll(id, requestingUserId);
         return ResponseEntity.noContent().build();
-}
+    }
+    
+    @GetMapping("/admin/stats")
+    public ResponseEntity<?> getAdminScrollStats(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
 
+        String currentUsername = authentication.getName();
+        Optional<User> userOpt = userService.findByUsername(currentUsername);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        User currentUser = userOpt.get();
+        if (currentUser.getUserType() != UserType.ADMIN) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        List<java.util.Map<String, Object>> stats = scrollService.getScrollStats();
+        return ResponseEntity.ok(stats);
+    }
 
 }
