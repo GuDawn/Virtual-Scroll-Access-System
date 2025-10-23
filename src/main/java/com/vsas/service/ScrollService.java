@@ -9,9 +9,13 @@ import com.vsas.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.stream.Collectors; 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
+
+import java.util.List;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
 
 @Service
 public class ScrollService {
@@ -87,6 +91,21 @@ public class ScrollService {
     public List<Scroll> searchScrollsByName(String name) {
         return scrollRepository.findByNameContainingIgnoreCase(name);
     }
+   
+    public List<Scroll> searchScrolls(String name,
+                                    Long uploaderId,
+                                    Long scrollId,
+                                    LocalDate start
+                                    ) {
+        
+        String nameParam = (name == null || name.trim().isEmpty()) ? null : name.trim();
+
+        LocalDateTime startDT = (start == null) ? null : start.atStartOfDay();
+        
+
+        return scrollRepository.search(nameParam, uploaderId, scrollId, startDT);
+    }
+
 
     public List<Scroll> getAllScrolls() {
         return scrollRepository.findAll();
