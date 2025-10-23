@@ -114,4 +114,31 @@ public class ScrollService {
     public List<Scroll> getAllScrollsForUser() {
         return scrollRepository.findAll();
     }
+
+    public java.util.List<java.util.Map<String, Object>> getScrollStats() {
+        java.util.List<Scroll> all = getAllScrolls();
+        java.util.List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
+
+        for (Scroll s : all) {
+            java.util.Map<String, Object> row = new java.util.HashMap<>();
+            row.put("scrollId", s.getId());
+            row.put("name", s.getName());
+            row.put("downloadCount", s.getDownloadCount());
+            row.put("uploadDate", s.getUploadDate());
+
+            User uploader = s.getUploader();
+            if (uploader != null) {
+                row.put("uploaderId", uploader.getId());
+                row.put("uploaderName", uploader.getUsername());
+            } else {
+                row.put("uploaderId", null);
+                row.put("uploaderName", null);
+            }
+
+            row.put("uploadCount", 1);
+
+            out.add(row);
+        }
+        return out;
+    }
 }
