@@ -238,4 +238,87 @@ public class UserController {
         dto.setUserType(user.getUserType());
         return dto;
     }
+
+    @PostMapping("/admin/create")
+    public ResponseEntity<UserDto> adminCreateUser(
+            Authentication authentication,
+            @RequestBody RegisterRequestDto dto,
+            @RequestParam(value = "userType", required = false) String userTypeParam) {
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        String currentUsername = authentication.getName();
+        User currentUser = userService.findByUsername(currentUsername).orElse(null);
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!"ADMIN".equals(currentUser.getUserType())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        String desiredType = (userTypeParam == null || userTypeParam.isBlank())
+                ? "GENERAL"
+                : userTypeParam.trim().toUpperCase();
+        if (!"ADMIN".equals(desiredType) && !"GENERAL".equals(desiredType)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+
+        User newUser = new User();
+        newUser.setUsername(dto.getUsername());
+        newUser.setPassword(dto.getPassword());
+        newUser.setEmail(dto.getEmail());
+        newUser.setFullName(dto.getFullName());
+        newUser.setPhone(dto.getPhone());
+        newUser.setCustomIdKey(dto.getCustomIdKey());
+        newUser.setUserType(desiredType);
+
+        try {
+            User saved = userService.registerUser(newUser);
+
+            if (!desiredType.equals(saved.getUserType())) {
+                saved = userService.updateUserType(saved.getId(), desiredType);
+            }
+
+            return ResponseEntity.status(HttpStatus.CREATED).body(convertToDto(saved));
+        } catch (com.vsas.exception.UserAlreadyExistsException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+    }
+
+    @PatchMapping("/{id}/type")
+    public ResponseEntity<UserDto> updateUserType(
+            Authentication authentication,
+            @PathVariable("id") Long targetUserId,
+            @RequestParam("userType") String userTypeParam) {
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        String currentUsername = authentication.getName();
+        User currentUser = userService.findByUsername(currentUsername).orElse(null);
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!"ADMIN".equals(currentUser.getUserType())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        String desiredType = (userTypeParam == null) ? "" : userTypeParam.trim().toUpperCase();
+        if (!"ADMIN".equals(desiredType) && !"GENERAL".equals(desiredType)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+
+        try {
+            User updated = userService.updateUserType(targetUserId, desiredType);
+            return ResponseEntity.ok(convertToDto(updated));
+        } catch (com.vsas.exception.ResourceNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+    }
+
 }

@@ -128,4 +128,18 @@ public class UserService {
         Optional<User> user = userRepository.findById(userId);
         return user.isPresent() && UserType.GUEST.equals(user.get().getUserType());
     }
+
+    public User updateUserType(Long userId, String newUserType) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+
+        String normalized = (newUserType == null) ? "" : newUserType.trim().toUpperCase();
+        if (!UserType.ADMIN.equals(normalized) && !UserType.GENERAL.equals(normalized)) {
+            throw new IllegalArgumentException("userType must be ADMIN or GENERAL");
+        }
+
+        user.setUserType(normalized);
+        return userRepository.save(user);
+    }
+    
 }
