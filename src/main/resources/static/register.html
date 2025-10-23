@@ -52,7 +52,8 @@
             })
             .then(data => {
                 document.getElementById('register-result').innerHTML = '<p>Registration successful!</p>';
-                window.location.href = '/dashboard.html?username=' + encodeURIComponent(data.username);
+                // redirect to login page after registration
+                window.location.href = '/login.html';
             })
             .catch(error => {
                 document.getElementById('register-result').innerHTML = '<p>Registration failed: ' + error.message + '</p>';

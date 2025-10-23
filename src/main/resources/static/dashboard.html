@@ -7,19 +7,362 @@
 <body>
     <h1>Dashboard</h1>
     <p>Welcome, <span id="current-username"></span>!</p>
-    <p><a href="/index.html">Back to Main Page</a></p>
-    <form action="/logout" method="post">
-        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
-        <button type="submit">Logout</button>
-    </form>
+    <p>User Type: <span id="user-type"></span></p>
+    <p><a href="/index.html">Back to Main Page</a> | 
+    <span id="profile-link-container"><a href="/profile.html">Update Profile</a></span></p>
+    <button onclick="logout()">Logout</button>
+    
+    <div id="upload-section">
+        <h2>Upload Scroll</h2>
+        <div id="upload-content">
+            <input type="text" id="scroll-name" placeholder="Scroll Name">
+            <input type="file" id="scroll-file">
+            <button onclick="uploadScroll()">Upload</button>
+            <div id="upload-result"></div>
+        </div>
+        <div id="upload-not-available" style="display:none;">
+            Upload functionality not available for guest users
+        </div>
+    </div>
+    
+    <div id="scrolls-list">
+        <h2>Scrolls</h2>
+        <input type="text" id="search-name" placeholder="Search by name">
+        <input type="number" id="search-uploader" placeholder="Search by ID">
+        <input type="number" id="search-scroll" placeholder="Search by Scroll ID">
+        <input type="date" id="search-start" placeholder="Search by Start date">
+        
+        <button onclick="searchScrolls()">Search</button>
+        <div id="scrolls-display"></div>
+    </div>
     
     <script>
-        const urlParams = new URLSearchParams(window.location.search);
-        const username = urlParams.get('username');
-        if (username) {
-            document.getElementById('current-username').textContent = username;
+        // function to get jwt from localStorage
+        function getJwtToken() {
+            return localStorage.getItem('jwtToken');
+        }
+        
+        // get username and user type from localStorage
+        const storedUsername = localStorage.getItem('username');
+        const userType = localStorage.getItem('userType');
+        if (storedUsername) {
+            document.getElementById('current-username').textContent = storedUsername;
         } else {
             document.getElementById('current-username').textContent = 'Guest';
+        }
+        
+        if (userType) {
+            document.getElementById('user-type').textContent = userType;
+            
+            // control upload section display according to user type
+            const isGuestUser = userType === 'GUEST';
+            const uploadContent = document.getElementById('upload-content');
+            const uploadNotAvailable = document.getElementById('upload-not-available');
+            const profileLinkContainer = document.getElementById('profile-link-container');
+            
+            if (isGuestUser) {
+                if (uploadContent) uploadContent.style.display = 'none';
+                if (uploadNotAvailable) uploadNotAvailable.style.display = 'block';
+                // hide profile link for GUEST users
+                if (profileLinkContainer) profileLinkContainer.style.display = 'none';
+            } else {
+                if (uploadContent) uploadContent.style.display = 'block';
+                if (uploadNotAvailable) uploadNotAvailable.style.display = 'none';
+                // show profile link for non-GUEST users
+                if (profileLinkContainer) profileLinkContainer.style.display = 'inline';
+            }
+        } else {
+            document.getElementById('user-type').textContent = 'Unknown';
+        }
+        
+        // Function to include JWT in fetch requests
+        function authenticatedFetch(url, options = {}) {
+            const token = getJwtToken();
+            if (!token) {
+                window.location.href = '/login.html';
+                return;
+            }
+            
+            const authenticatedOptions = {
+                ...options,
+                headers: {
+                    'Authorization': 'Bearer ' + token,
+                    'Content-Type': 'application/json',
+                    ...options.headers
+                }
+            };
+            
+            return fetch(url, authenticatedOptions);
+        }
+        
+        function logout() {
+            // clear JWT token from localStorage
+            localStorage.removeItem('jwtToken');
+            localStorage.removeItem('username');
+            localStorage.removeItem('userType');
+            // redirect to login page
+            window.location.href = '/login.html';
+        }
+        
+        function uploadScroll() {
+            const fileInput = document.getElementById('scroll-file');
+            const name = document.getElementById('scroll-name').value;
+            
+            if (!fileInput.files[0] || !name) {
+                alert('Please enter a name and select a file');
+                return;
+            }
+            
+            getCurrentUser()
+            .then(userData => {
+                const formData = new FormData();
+                formData.append('file', fileInput.files[0]);
+                formData.append('name', name);
+                formData.append('uploaderId', userData.id);
+                
+               
+                const token = getJwtToken();
+                if (!token) {
+                    window.location.href = '/login.html';
+                    return;
+                }
+                
+                fetch('/api/scrolls', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + token
+                    },
+                    body: formData
+                })
+                .then(async (response) => {
+                    const text = await response.text(); // 读取服务端返回的文本
+                    if (response.ok) {
+                        document.getElementById('upload-result').innerHTML = '<p>Upload successful!</p>';
+                        fileInput.value = '';
+                        document.getElementById('scroll-name').value = '';
+                    } else {
+                        throw new Error(text || 'Upload failed');
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('upload-result').innerHTML = '<p>Upload failed: ' + error.message + '</p>';
+                });
+
+            })
+            .catch(error => {
+                document.getElementById('upload-result').innerHTML = '<p>Could not get user information: ' + error.message + '</p>';
+            });
+        }
+        
+        function getCurrentUser() {
+            return new Promise((resolve, reject) => {
+                const token = getJwtToken();
+                if (!token) {
+                    reject(new Error('No JWT token found'));
+                    return;
+                }
+                
+                fetch('/api/users/profile', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': 'Bearer ' + token,
+                        'Content-Type': 'application/json'
+                    }
+                })
+                .then(response => {
+                    if (response.ok) {
+                        return response.json();
+                    } else {
+                        throw new Error('Failed to get user profile');
+                    }
+                })
+                .then(data => {
+                    resolve(data);
+                })
+                .catch(error => {
+                    reject(error);
+                });
+            });
+        }
+        
+        function searchScrolls() {
+            const name = document.getElementById('search-name').value;
+            const uploader = document.getElementById('search-uploader').value;
+            const scrollId = document.getElementById('search-scroll').value;
+            const start = document.getElementById('search-start').value;  // YYYY-MM-DD
+            
+            let url = '/api/scrolls/search?name=' + encodeURIComponent(name || '');
+            if (uploader) {
+                url += '&uploaderId=' + encodeURIComponent(uploader);
+            }
+            
+            if (start) {
+                url += '&start=' + encodeURIComponent(start);
+            }
+            
+            if(scrollId){
+                url += '&scrollId='   + encodeURIComponent(scrollId);
+            }
+            
+            //这一串是测试是打印具体报错原因
+            authenticatedFetch(url)
+                .then(function (res) {
+                if (!res.ok) {
+                    return res.text().then(function (t) {
+                    console.error('Search HTTP ' + res.status + ':', t);
+                    throw new Error(t || 'Search failed');
+                    });
+                }
+                return res.json();
+                })
+                .then(function (data) {
+                console.log('Search success:', data);
+                displayScrolls(data);
+                })
+                .catch(function (err) {
+                console.error('Search error:', err);
+                document.getElementById('scrolls-display').innerHTML =
+                    '<p>Search failed: ' + err.message + '</p>';
+                });
+            }
+
+            // 把全局未捕获错误也打到控制台，避免“看起来没反应”
+            window.addEventListener('error', function (e) {
+            console.error('Uncaught error:', e.error || e.message);
+            });
+        
+        //delete
+        //仅测试了admin管理员权限     
+        // 1) 取当前用户并做一次性缓存
+        let __currentUserCache = null;
+        function ensureCurrentUser() {
+            if (__currentUserCache) return Promise.resolve(__currentUserCache);
+            return getCurrentUser().then(u => (__currentUserCache = u));
+        }
+
+        // 2) 删除卷轴（后端做权限判断：上传者本人或 ADMIN）
+        function deleteScroll(scrollId) {
+            if (!confirm('Confirm delete this scroll?')) return;
+            ensureCurrentUser()
+                .then(user => {
+                    const url = '/api/scrolls/' + encodeURIComponent(scrollId) +
+                                '?requestingUserId=' + encodeURIComponent(user.id);
+                    return authenticatedFetch(url, { method: 'DELETE' });
+                })
+                .then(async res => {
+                    const text = await res.text();
+                    if (!res.ok) throw new Error(text || 'Delete failed');
+                    
+                    if (typeof searchScrolls === 'function') {
+                        searchScrolls();
+                    } else {
+                        window.location.reload();
+                    }
+                })
+                .catch(err => alert('Delete failed: ' + err.message));
+        }
+
+        function displayScrolls(scrolls) {
+            const scrollsDisplay = document.getElementById('scrolls-display');
+            if (scrolls.length === 0) {
+                scrollsDisplay.innerHTML = '<p>No scrolls found.</p>';
+                return;
+            }
+            
+            const userType = localStorage.getItem('userType');
+            const isGuestUser = userType === 'GUEST';
+            
+            let html = '<ul>';
+            scrolls.forEach(scroll => {
+                if (isGuestUser) {
+                    html += '<li>' + scroll.name + ' (ID: ' + scroll.id + ') - Downloads: ' + scroll.downloadCount + 
+                            ' (Download not available for guest users)</li>';
+                } else {
+                    html += '<li>' + scroll.name + ' (ID: ' + scroll.id + ') - Downloads: ' + scroll.downloadCount + 
+                            ' <button onclick="downloadScroll(' + scroll.id + ')">Download</button></li>';
+                }
+            });
+            html += '</ul>';
+            
+            scrollsDisplay.innerHTML = html;
+                       
+            if (!isGuestUser) {
+                ensureCurrentUser()
+                    .then(user => {
+                        const isAdmin = (user.userType === 'ADMIN');
+                        const lis = scrollsDisplay.querySelectorAll('li');
+                        scrolls.forEach((scroll, idx) => {
+                            // 兼容两种后端字段：uploaderId 或 uploader.id
+                            const uploaderId = (scroll.uploader && typeof scroll.uploader.id !== 'undefined')
+                                ? scroll.uploader.id
+                                : scroll.uploaderId;
+
+                            const canDelete = isAdmin || (uploaderId != null && String(uploaderId) === String(user.id));
+                            if (canDelete && lis[idx]) {
+                                const btn = document.createElement('button');
+                                btn.textContent = 'Delete';
+                                btn.onclick = function () { deleteScroll(scroll.id); };
+                                lis[idx].appendChild(btn);
+                            }
+                        });
+                    })
+                    .catch(() => { /* 获取用户失败时，不展示删除按钮，静默略过 */ });
+            }
+            
+        }
+        
+        function downloadScroll(scrollId) {
+            const token = getJwtToken();
+            if (!token) {
+                window.location.href = '/login.html';
+                return;
+            }
+            
+            // for download, create a temporary link with authorization header
+            fetch('/api/scrolls/' + scrollId + '/download', {
+                method: 'GET',
+                headers: {
+                    'Authorization': 'Bearer ' + token
+                }
+            })
+            .then(response => {
+                if (response.ok) {
+                    return response.blob();
+                } else {
+                    throw new Error('Download failed');
+                }
+            })
+            .then(blob => {
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'scroll_' + scrollId;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+            })
+            .catch(error => {
+                alert('Download failed: ' + error.message);
+            });
+        }
+        
+        // load all scrolls on page load
+        window.onload = function() {
+            authenticatedFetch('/api/scrolls')
+            .then(response => {
+                if (response.ok) {
+                    return response.json();
+                } else {
+                    throw new Error('Load scrolls failed');
+                }
+            })
+            .then(data => {
+                displayScrolls(data);
+            })
+            .catch(error => {
+                document.getElementById('scrolls-display').innerHTML = '<p>Load scrolls failed: ' + error.message + '</p>';
+            });
         }
     </script>
 </body>

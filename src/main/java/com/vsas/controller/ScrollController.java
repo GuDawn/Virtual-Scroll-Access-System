@@ -1,7 +1,10 @@
 package com.vsas.controller;
 
+import com.vsas.constants.UserType;
 import com.vsas.entity.Scroll;
+import com.vsas.entity.User;
 import com.vsas.service.ScrollService;
+import com.vsas.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -9,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -18,17 +22,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.Optional;
+
+import java.util.List;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
 
 @RestController
 @RequestMapping("/api/scrolls")
 public class ScrollController {
 
     private final ScrollService scrollService;
+    private final UserService userService;
     private final Path rootLocation = Paths.get("uploads");
 
     @Autowired
-    public ScrollController(ScrollService scrollService) {
+    public ScrollController(ScrollService scrollService, UserService userService) {
         this.scrollService = scrollService;
+        this.userService = userService;
     }
 
     @PostMapping
@@ -58,12 +69,31 @@ public class ScrollController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<Scroll>> searchScrolls(@RequestParam String name) {
-        return ResponseEntity.ok(scrollService.searchScrollsByName(name));
+    public ResponseEntity<List<Scroll>> searchScrolls(
+        @RequestParam(required = false) String name,
+        @RequestParam(required = false) Long uploaderId,
+        @RequestParam(required = false) Long scrollId,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start
+        
+
+    ) {
+        List<Scroll> results = scrollService.searchScrolls(name, uploaderId, scrollId, start);
+        return ResponseEntity.ok(results);
     }
 
     @GetMapping("/{id}/download")
-    public ResponseEntity<Resource> downloadScroll(@PathVariable Long id) {
+    public ResponseEntity<Resource> downloadScroll(@PathVariable Long id, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        
+        // 检查是否为GUEST用户，如果是则拒绝下载
+        String username = authentication.getName();
+        Optional<User> user = userService.findByUsername(username);
+        if (user.isPresent() && UserType.GUEST.equals(user.get().getUserType())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        
         Scroll scroll = scrollService.getScrollAndIncrementDownload(id);
         try {
             Path file = Paths.get(scroll.getFilePath());
@@ -98,4 +128,14 @@ public class ScrollController {
         List<Scroll> scrolls = scrollService.getAllScrolls();
         return ResponseEntity.ok(scrolls);
     }
+
+    
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable("id") Long id,
+                                    @RequestParam("requestingUserId") Long requestingUserId) {
+        scrollService.deleteScroll(id, requestingUserId);
+        return ResponseEntity.noContent().build();
+}
+
+
 }

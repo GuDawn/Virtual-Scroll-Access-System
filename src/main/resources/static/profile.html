@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Update Profile - VSAS</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>Update Profile</h1>
+    
+    <div id="user-info-section">
+        <h2>Update User Information</h2>
+        <form id="update-profile-form">
+            <div>
+                <label for="email">Email:</label>
+                <input type="email" id="email" placeholder="Email">
+            </div>
+            <div>
+                <label for="full-name">Full Name:</label>
+                <input type="text" id="full-name" placeholder="Full Name">
+            </div>
+            <div>
+                <label for="phone">Phone:</label>
+                <input type="text" id="phone" placeholder="Phone">
+            </div>
+            <div>
+                <label for="custom-id-key">Custom ID Key:</label>
+                <input type="text" id="custom-id-key" placeholder="Custom ID Key">
+            </div>
+            <button type="button" onclick="updateProfile()">Update Profile</button>
+            <div id="profile-update-result"></div>
+        </form>
+    </div>
+    
+    <div id="password-section">
+        <h2>Change Password</h2>
+        <form id="change-password-form">
+            <div>
+                <label for="old-password">Current Password:</label>
+                <input type="password" id="old-password" placeholder="Current Password">
+            </div>
+            <div>
+                <label for="new-password">New Password:</label>
+                <input type="password" id="new-password" placeholder="New Password">
+            </div>
+            <div>
+                <label for="confirm-new-password">Confirm New Password:</label>
+                <input type="password" id="confirm-new-password" placeholder="Confirm New Password">
+            </div>
+            <button type="button" onclick="changePassword()">Change Password</button>
+            <div id="password-change-result"></div>
+        </form>
+    </div>
+    
+    <p><a href="/dashboard.html">Back to Dashboard</a></p>
+    <button onclick="logout()">Logout</button>
+    
+    <script>
+        // Function to get JWT from localStorage
+        function getJwtToken() {
+            return localStorage.getItem('jwtToken');
+        }
+        
+        // Check if user is logged in and not a guest
+        function checkAuth() {
+            const token = getJwtToken();
+            if (!token) {
+                window.location.href = '/login.html';
+                return false;
+            }
+            
+            // Check if user is a guest
+            const userType = localStorage.getItem('userType');
+            if (userType === 'GUEST') {
+                alert('Guest users cannot update profile information.');
+                window.location.href = '/dashboard.html';
+                return false;
+            }
+            
+            return true;
+        }
+        
+        // Function to include JWT in fetch requests
+        function authenticatedFetch(url, options = {}) {
+            const token = getJwtToken();
+            if (!token) {
+                window.location.href = '/login.html';
+                return;
+            }
+            
+            const authenticatedOptions = {
+                ...options,
+                headers: {
+                    'Authorization': 'Bearer ' + token,
+                    'Content-Type': 'application/json',
+                    ...options.headers
+                }
+            };
+            
+            return fetch(url, authenticatedOptions);
+        }
+        
+        // Load current user information when page loads
+        window.onload = function() {
+            if (!checkAuth()) return;
+            
+            loadUserProfile();
+        };
+        
+        // Load current user profile
+        function loadUserProfile() {
+            authenticatedFetch('/api/users/profile')
+            .then(response => {
+                if (response.ok) {
+                    return response.json();
+                } else {
+                    throw new Error('Failed to load user profile');
+                }
+            })
+            .then(data => {
+                document.getElementById('email').value = data.email || '';
+                document.getElementById('full-name').value = data.fullName || '';
+                document.getElementById('phone').value = data.phone || '';
+                document.getElementById('custom-id-key').value = data.customIdKey || '';
+            })
+            .catch(error => {
+                document.getElementById('profile-update-result').innerHTML = '<p>Error loading profile: ' + error.message + '</p>';
+            });
+        }
+        
+        // Update user profile
+        function updateProfile() {
+            if (!checkAuth()) return;
+            
+            const userData = {
+                email: document.getElementById('email').value,
+                fullName: document.getElementById('full-name').value,
+                phone: document.getElementById('phone').value,
+                customIdKey: document.getElementById('custom-id-key').value
+            };
+            
+            // Get current user ID by getting user profile
+            authenticatedFetch('/api/users/profile')
+            .then(response => {
+                if (response.ok) {
+                    return response.json();
+                } else {
+                    throw new Error('Failed to get user profile');
+                }
+            })
+            .then(userDataInfo => {
+                const userId = userDataInfo.id;
+                
+                authenticatedFetch('/api/users/' + userId, {
+                    method: 'PUT',
+                    body: JSON.stringify(userData)
+                })
+                .then(response => {
+                    if (response.ok) {
+                        document.getElementById('profile-update-result').innerHTML = '<p>Profile updated successfully!</p>';
+                    } else if (response.status === 401) {
+                        window.location.href = '/login.html';
+                    } else if (response.status === 403) {
+                        document.getElementById('profile-update-result').innerHTML = '<p>Access denied. Only admins can update other users\' profiles.</p>';
+                    } else {
+                        document.getElementById('profile-update-result').innerHTML = '<p>Failed to update profile.</p>';
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('profile-update-result').innerHTML = '<p>Error updating profile: ' + error.message + '</p>';
+                });
+            })
+            .catch(error => {
+                document.getElementById('profile-update-result').innerHTML = '<p>Error getting user profile: ' + error.message + '</p>';
+            });
+        }
+        
+        // Change password
+        function changePassword() {
+            if (!checkAuth()) return;
+            
+            const oldPassword = document.getElementById('old-password').value;
+            const newPassword = document.getElementById('new-password').value;
+            const confirmNewPassword = document.getElementById('confirm-new-password').value;
+            
+            if (newPassword !== confirmNewPassword) {
+                document.getElementById('password-change-result').innerHTML = '<p>New passwords do not match!</p>';
+                return;
+            }
+            
+            if (newPassword.length < 6) {
+                document.getElementById('password-change-result').innerHTML = '<p>New password must be at least 6 characters long.</p>';
+                return;
+            }
+            
+            // Get current user ID by getting user profile
+            authenticatedFetch('/api/users/profile')
+            .then(response => {
+                if (response.ok) {
+                    return response.json();
+                } else {
+                    throw new Error('Failed to get user profile');
+                }
+            })
+            .then(userData => {
+                const userId = userData.id;
+                
+                authenticatedFetch('/api/users/' + userId + '/password', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        oldPassword: oldPassword,
+                        newPassword: newPassword
+                    })
+                })
+                .then(response => {
+                    if (response.ok) {
+                        document.getElementById('password-change-result').innerHTML = '<p>Password changed successfully!</p>';
+                        // Clear password fields
+                        document.getElementById('old-password').value = '';
+                        document.getElementById('new-password').value = '';
+                        document.getElementById('confirm-new-password').value = '';
+                    } else if (response.status === 400) {
+                        document.getElementById('password-change-result').innerHTML = '<p>Incorrect old password or bad request.</p>';
+                    } else if (response.status === 401) {
+                        window.location.href = '/login.html';
+                    } else {
+                        document.getElementById('password-change-result').innerHTML = '<p>Failed to change password.</p>';
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('password-change-result').innerHTML = '<p>Error changing password: ' + error.message + '</p>';
+                });
+            })
+            .catch(error => {
+                document.getElementById('password-change-result').innerHTML = '<p>Error getting user profile: ' + error.message + '</p>';
+            });
+        }
+        
+        function logout() {
+            // clear JWT token from localStorage
+            localStorage.removeItem('jwtToken');
+            localStorage.removeItem('username');
+            localStorage.removeItem('userType');
+            // redirect to login page
+            window.location.href = '/login.html';
+        }
+    </script>
+</body>
+</html>

@@ -8,8 +8,40 @@
     <h1>VSAS - Virtual Scroll Access System</h1>
     
     <h2>Options</h2>
-    <p><a href="/dashboard.html">Visit as Guest</a></p>
+    <p><a href="#" onclick="createGuestSession(); return false;">Create Guest Session</a></p>
     <p><a href="/login.html">Login</a></p>
     <p><a href="/register.html">Register</a></p>
+    
+    <div id="guest-result"></div>
+    
+    <script>
+        function createGuestSession() {
+            fetch('/api/users/guest', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => {
+                if (response.ok) {
+                    return response.json();
+                } else {
+                    throw new Error('Guest session creation failed');
+                }
+            })
+            .then(data => {
+                // store jwt in local storage
+                localStorage.setItem('jwtToken', data.token);
+                localStorage.setItem('username', data.username);
+                localStorage.setItem('userType', data.userType);
+                
+                document.getElementById('guest-result').innerHTML = '<p>Guest session created successfully!</p>';
+                window.location.href = '/dashboard.html?username=' + encodeURIComponent(data.username);
+            })
+            .catch(error => {
+                document.getElementById('guest-result').innerHTML = '<p>Guest session creation failed: ' + error.message + '</p>';
+            });
+        }
+    </script>
 </body>
 </html>

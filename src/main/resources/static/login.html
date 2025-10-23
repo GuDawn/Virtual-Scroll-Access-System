@@ -38,6 +38,11 @@
                 }
             })
             .then(data => {
+                // store jwt in local storage
+                localStorage.setItem('jwtToken', data.token);
+                localStorage.setItem('username', data.username);
+                localStorage.setItem('userType', data.userType);
+                
                 document.getElementById('login-result').innerHTML = '<p>Login successful!</p>';
                 window.location.href = '/dashboard.html?username=' + encodeURIComponent(data.username);
             })
