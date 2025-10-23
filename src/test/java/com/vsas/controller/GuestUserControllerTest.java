@@ -1,7 +1,7 @@
 package com.vsas.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.vsas.dto.UserDto;
+import com.vsas.dto.auth.AuthenticationResponseDto;
 import com.vsas.entity.User;
 import com.vsas.service.UserService;
 import org.junit.jupiter.api.Test;
@@ -31,7 +31,7 @@ class GuestUserControllerTest {
     private UserService userService;
 
     @Test
-    void createGuestUser_shouldReturnUserDto() throws Exception {
+    void createGuestUser_shouldReturnAuthenticationResponse() throws Exception {
         // Given
         User guestUser = new User();
         guestUser.setId(999L);
@@ -45,10 +45,8 @@ class GuestUserControllerTest {
         // When & Then
         mockMvc.perform(post("/api/users/guest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(999))
+                .andExpect(jsonPath("$.token").exists())
                 .andExpect(jsonPath("$.username").value(guestUser.getUsername()))
-                .andExpect(jsonPath("$.email").value(guestUser.getEmail()))
-                .andExpect(jsonPath("$.fullName").value(guestUser.getFullName()))
                 .andExpect(jsonPath("$.userType").value("GUEST"));
     }
 

@@ -1,15 +1,22 @@
 package com.vsas.controller;
 
+import com.vsas.config.CustomUserDetailsService;
 import com.vsas.dto.ChangePasswordRequestDto;
 import com.vsas.dto.LoginRequestDto;
 import com.vsas.dto.RegisterRequestDto;
 import com.vsas.dto.UserDto;
+import com.vsas.dto.auth.AuthenticationRequestDto;
+import com.vsas.dto.auth.AuthenticationResponseDto;
 import com.vsas.entity.User;
 import com.vsas.service.UserService;
+import com.vsas.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,10 +28,16 @@ import java.util.stream.Collectors;
 public class UserController {
 
     private final UserService userService;
+    private final AuthenticationManager authenticationManager;
+    private final JwtUtil jwtUtil;
+    private final CustomUserDetailsService userDetailsService;
 
     @Autowired
-    public UserController(UserService userService) {
+    public UserController(UserService userService, AuthenticationManager authenticationManager, JwtUtil jwtUtil, CustomUserDetailsService userDetailsService) {
         this.userService = userService;
+        this.authenticationManager = authenticationManager;
+        this.jwtUtil = jwtUtil;
+        this.userDetailsService = userDetailsService;
     }
 
     @PostMapping("/register")
@@ -41,19 +54,61 @@ public class UserController {
         return new ResponseEntity<>(convertToDto(registeredUser), HttpStatus.CREATED);
     }
 
+    @PostMapping("/authenticate")
+    public ResponseEntity<AuthenticationResponseDto> authenticateUser(@RequestBody AuthenticationRequestDto authenticationRequest) {
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(authenticationRequest.getUsername(), authenticationRequest.getPassword())
+            );
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        final UserDetails userDetails = userDetailsService.loadUserByUsername(authenticationRequest.getUsername());
+        final String jwt = jwtUtil.generateToken(userDetails);
+
+        User user = userService.findByUsername(authenticationRequest.getUsername()).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        AuthenticationResponseDto response = new AuthenticationResponseDto(jwt, user.getUsername(), user.getUserType().toString());
+        return ResponseEntity.ok(response);
+    }
+    
     @PostMapping("/login")
-    public ResponseEntity<UserDto> loginUser(@RequestBody LoginRequestDto loginDto) {
-        Optional<User> userOptional = userService.login(loginDto.getUsername(), loginDto.getPassword());
-        return userOptional.map(user -> ResponseEntity.ok(convertToDto(user)))
-                .orElse(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
+    public ResponseEntity<AuthenticationResponseDto> loginUser(@RequestBody LoginRequestDto loginDto) {
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(loginDto.getUsername(), loginDto.getPassword())
+            );
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        final UserDetails userDetails = userDetailsService.loadUserByUsername(loginDto.getUsername());
+        final String jwt = jwtUtil.generateToken(userDetails);
+
+        User user = userService.findByUsername(loginDto.getUsername()).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        AuthenticationResponseDto response = new AuthenticationResponseDto(jwt, user.getUsername(), user.getUserType().toString());
+        return ResponseEntity.ok(response);
     }
     
     // endpoint for creating a guest user session
     @PostMapping("/guest")
-    public ResponseEntity<UserDto> createGuestUser() {
+    public ResponseEntity<AuthenticationResponseDto> createGuestUser() {
         try {
             User guestUser = userService.createGuestUser();
-            return new ResponseEntity<>(convertToDto(guestUser), HttpStatus.OK);
+            // jwt for guest
+            final UserDetails userDetails = userDetailsService.loadUserByUsername(guestUser.getUsername());
+            final String jwt = jwtUtil.generateToken(userDetails);
+            
+            AuthenticationResponseDto response = new AuthenticationResponseDto(jwt, guestUser.getUsername(), guestUser.getUserType().toString());
+            return new ResponseEntity<>(response, HttpStatus.OK);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
