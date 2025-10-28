@@ -285,6 +285,15 @@
             html += '</ul>';
             
             scrollsDisplay.innerHTML = html;
+            // Append Preview buttons
+            const lis = scrollsDisplay.querySelectorAll('li');
+            scrolls.forEach((scroll, idx) => {
+                if (!lis[idx]) return;
+                const btn = document.createElement('button');
+                btn.textContent = 'Preview';
+                btn.onclick = function(){ previewScroll(scroll.id, scroll.name); };
+                lis[idx].appendChild(btn);
+            });
                        
             if (!isGuestUser) {
                 ensureCurrentUser()
@@ -346,7 +355,7 @@
                 alert('Download failed: ' + error.message);
             });
         }
-        
+
         // load all scrolls on page load
         window.onload = function() {
             authenticatedFetch('/api/scrolls')
@@ -359,10 +368,102 @@
             })
             .then(data => {
                 displayScrolls(data);
+                const userType = localStorage.getItem('userType');
+                if (userType === 'ADMIN') {
+                    // show simple admin panel container
+                    const adminDiv = document.createElement('div');
+                    adminDiv.id = 'admin-section';
+                    adminDiv.innerHTML = '<h2>Admin Panel</h2>'+
+                        '<div class="admin-tabs">'+
+                        '<button onclick="loadUsers()">Users</button>'+
+                        ' <button onclick="loadStats()">Stats</button>'+
+                        '</div>'+
+                        '<div id="admin-users" class="panel"></div>'+
+                        '<div id="admin-stats" class="panel"></div>';
+                    document.body.appendChild(adminDiv);
+                }
+                ensureCurrentUser().then(u => loadAvatar(u.id)).catch(()=>{});
             })
             .catch(error => {
                 document.getElementById('scrolls-display').innerHTML = '<p>Load scrolls failed: ' + error.message + '</p>';
             });
+        }
+
+        // Preview modal helpers and Admin helpers
+        function previewScroll(scrollId, name) {
+            const token = getJwtToken();
+            if (!token) { window.location.href = '/login.html'; return; }
+            fetch('/api/scrolls/' + scrollId + '/preview', { headers: { 'Authorization': 'Bearer ' + token }})
+            .then(res => { if (!res.ok) throw new Error('Preview failed'); return res.blob().then(b => ({blob:b, type: res.headers.get('Content-Type')})); })
+            .then(({blob, type}) => {
+                let modal = document.getElementById('preview-modal');
+                if (!modal) {
+                    modal = document.createElement('div'); modal.id = 'preview-modal'; modal.className = 'modal';
+                    modal.innerHTML = '<div class="modal-content"><div class="modal-header"><h3 id="preview-title">Preview</h3><button onclick="closePreview()">X</button></div><div id="preview-body"></div></div>';
+                    document.body.appendChild(modal);
+                }
+                const body = document.getElementById('preview-body');
+                body.innerHTML = '';
+                document.getElementById('preview-title').textContent = 'Preview - ' + name;
+                if (type && type.startsWith('image/')) {
+                    const url = URL.createObjectURL(blob);
+                    const img = document.createElement('img'); img.src = url; img.style.maxWidth='100%'; img.alt = name; body.appendChild(img);
+                } else if (type && type.startsWith('text/')) {
+                    const reader = new FileReader();
+                    reader.onload = () => { const pre = document.createElement('pre'); pre.textContent = (reader.result || '').toString().slice(0, 5000); body.appendChild(pre); };
+                    reader.readAsText(blob);
+                } else {
+                    body.textContent = 'No inline preview available. Use Download.';
+                }
+                modal.style.display='flex';
+            })
+            .catch(err => alert(err.message));
+        }
+        function closePreview(){ var m=document.getElementById('preview-modal'); if(m) m.style.display='none'; }
+
+        function loadUsers() {
+            authenticatedFetch('/api/users')
+            .then(r=> r.ok?r.json():Promise.reject(new Error('Failed to load users')))
+            .then(users => {
+                let html = '<h3>Users</h3><table><thead><tr><th>ID</th><th>Username</th><th>Type</th><th>Actions</th></tr></thead><tbody>';
+                users.forEach(u => {
+                    const target = (u.userType==='ADMIN'?'GENERAL':'ADMIN');
+                    html += '<tr><td>'+u.id+'</td><td>'+u.username+'</td><td>'+u.userType+'</td>'+
+                    '<td><button onclick="setType('+u.id+', \''+ target +'\')">Set '+ target +'</button>'+
+                    ' <button onclick="adminDeleteUser('+u.id+')">Delete</button></td></tr>';
+                });
+                html += '</tbody></table>';
+                document.getElementById('admin-users').innerHTML = html;
+            })
+            .catch(err => document.getElementById('admin-users').innerHTML = '<p>'+err.message+'</p>');
+        }
+        function setType(id, t){
+            authenticatedFetch('/api/users/'+id+'/type?userType='+encodeURIComponent(t), { method:'PATCH' })
+            .then(r=>{ if(!r.ok) throw new Error('Failed to set type'); loadUsers(); })
+            .catch(e=>alert(e.message));
+        }
+        function adminDeleteUser(id){
+            authenticatedFetch('/api/users/'+id, { method:'DELETE' })
+            .then(r=>{ if(!r.ok) throw new Error('Failed to delete'); loadUsers(); })
+            .catch(e=>alert(e.message));
+        }
+        function loadStats(){
+            authenticatedFetch('/api/scrolls/admin/stats')
+            .then(r=> r.ok?r.json():Promise.reject(new Error('Failed to load stats')))
+            .then(stats => {
+                let html = '<h3>Stats</h3><table><thead><tr><th>ID</th><th>Name</th><th>Downloads</th><th>Uploader</th></tr></thead><tbody>';
+                stats.forEach(s => { html += '<tr><td>'+s.scrollId+'</td><td>'+s.name+'</td><td>'+s.downloadCount+'</td><td>'+s.uploaderName+'</td></tr>'; });
+                html += '</tbody></table>';
+                document.getElementById('admin-stats').innerHTML = html;
+            })
+            .catch(e=> document.getElementById('admin-stats').innerHTML = '<p>'+e.message+'</p>');
+        }
+        function loadAvatar(userId){
+            const token = getJwtToken(); if(!token) return;
+            fetch('/api/users/'+userId+'/photo', { headers: { 'Authorization': 'Bearer ' + token }})
+            .then(res => { if (!res.ok) throw new Error('no avatar'); return res.blob(); })
+            .then(blob => { document.getElementById('avatar').src = URL.createObjectURL(blob); })
+            .catch(()=>{ /* default */ });
         }
     </script>
 </body>

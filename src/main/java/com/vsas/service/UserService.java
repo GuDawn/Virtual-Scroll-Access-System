@@ -45,6 +45,10 @@ public class UserService {
         return userRepository.findByUsername(username);
     }
 
+    public Optional<User> findById(Long id) {
+        return userRepository.findById(id);
+    }
+
     public User updateUserProfile(Long userId, User updatedInfo) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
@@ -112,7 +116,7 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
     }
-    
+
     public User createGuestUser() {
         User guestUser = new User();
         guestUser.setUsername("guest_" + System.currentTimeMillis());
@@ -123,7 +127,7 @@ public class UserService {
         
         return userRepository.save(guestUser);
     }
-    
+
     public boolean isGuestUser(Long userId) {
         Optional<User> user = userRepository.findById(userId);
         return user.isPresent() && UserType.GUEST.equals(user.get().getUserType());
@@ -139,6 +143,10 @@ public class UserService {
         }
 
         user.setUserType(normalized);
+        return userRepository.save(user);
+    }
+    
+    public User save(User user) {
         return userRepository.save(user);
     }
     
