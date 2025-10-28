@@ -3,11 +3,23 @@
 <head>
     <title>Update Profile - VSAS</title>
     <meta charset="UTF-8">
+    <link rel="stylesheet" href="/styles.css">
+    <style>
+        .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+        @media(max-width:800px){.grid{grid-template-columns:1fr}}
+    </style>
 </head>
 <body>
+    <div class="topbar">
+        <div class="brand">VSAS</div>
+        <div class="spacer"></div>
+        <a href="/dashboard.html"><button>Dashboard</button></a>
+        <button onclick="logout()">Logout</button>
+    </div>
+    <div class="container">
     <h1>Update Profile</h1>
 
-    <div id="avatar-section">
+    <div id="avatar-section" class="panel">
         <h2>Profile Photo</h2>
         <img id="avatar-preview" alt="avatar" style="width:100px;height:100px;border-radius:50%;object-fit:cover;background:#eee;display:block;margin-bottom:8px;" />
         <input type="file" id="avatar-file" accept="image/png,image/jpeg">
@@ -15,7 +27,7 @@
         <div id="avatar-result"></div>
     </div>
 
-    <div id="user-info-section">
+    <div id="user-info-section" class="panel">
         <h2>Update User Information</h2>
         <form id="update-profile-form">
             <div>
@@ -39,7 +51,7 @@
         </form>
     </div>
     
-    <div id="password-section">
+    <div id="password-section" class="panel">
         <h2>Change Password</h2>
         <form id="change-password-form">
             <div>
@@ -60,7 +72,7 @@
     </div>
     
     <p><a href="/dashboard.html">Back to Dashboard</a></p>
-    <button onclick="logout()">Logout</button>
+    </div>
     
     <script>
         // Function to get JWT from localStorage

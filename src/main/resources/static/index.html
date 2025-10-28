@@ -3,16 +3,26 @@
 <head>
     <title>VSAS - Virtual Scroll Access System</title>
     <meta charset="UTF-8">
+    <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+    <div class="topbar">
+        <div class="brand">VSAS</div>
+        <div class="spacer"></div>
+        <a href="/login.html"><button class="primary">Login</button></a>
+        <a href="/register.html"><button>Register</button></a>
+    </div>
+    <div class="container">
     <h1>VSAS - Virtual Scroll Access System</h1>
-    
+    <div class="panel">
     <h2>Options</h2>
     <p><a href="#" onclick="createGuestSession(); return false;">Create Guest Session</a></p>
     <p><a href="/login.html">Login</a></p>
     <p><a href="/register.html">Register</a></p>
     
     <div id="guest-result"></div>
+    </div>
+    </div>
     
     <script>
         function createGuestSession() {

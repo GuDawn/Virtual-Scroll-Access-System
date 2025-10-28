@@ -3,16 +3,24 @@
 <head>
     <title>Login - VSAS</title>
     <meta charset="UTF-8">
+    <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+    <div class="topbar">
+        <div class="brand">VSAS</div>
+        <div class="spacer"></div>
+        <a href="/index.html"><button>Home</button></a>
+    </div>
+    <div class="container">
     <h1>Login</h1>
     
-    <div id="login-section">
+    <div id="login-section" class="panel">
         <input type="text" id="login-username" placeholder="Username">
         <input type="password" id="login-password" placeholder="Password">
         <button onclick="login()">Login</button>
         <div id="login-result"></div>
         <p><a href="/index.html">Back to Main Page</a></p>
+    </div>
     </div>
     
     <script>
