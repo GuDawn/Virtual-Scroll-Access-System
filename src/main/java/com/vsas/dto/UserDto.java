@@ -8,6 +8,7 @@ public class UserDto {
     private String fullName;
     private String phone;
     private String userType;
+    private boolean hasProfilePhoto;
 
     public Long getId()                            { return id; }
     public void setId(Long id)                     { this.id = id; }
@@ -23,4 +24,6 @@ public class UserDto {
     public void setPhone(String phone)             { this.phone = phone; }
     public String getUserType()                    { return userType; }
     public void setUserType(String userType)       { this.userType = userType; }
+    public boolean isHasProfilePhoto()             { return hasProfilePhoto; }
+    public void setHasProfilePhoto(boolean v)      { this.hasProfilePhoto = v; }
 }

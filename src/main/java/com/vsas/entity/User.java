@@ -33,6 +33,9 @@ public class User {
     @Column(nullable = false)
     private String userType = UserType.GENERAL; // ADMIN, GENERAL, GUEST
 
+    // Path to stored profile photo on server filesystem (uploads/profile_photos/...)
+    private String profilePhotoPath;
+
     public Long getId()                            { return id; }
     public void setId(Long id)                     { this.id = id; }
     public String getUsername()                    { return username; }
@@ -52,4 +55,7 @@ public class User {
     public boolean isAdmin()                       { return UserType.ADMIN.equals(this.userType); }
     public boolean isGeneral()                     { return UserType.GENERAL.equals(this.userType); }
     public boolean isGuest()                       { return UserType.GUEST.equals(this.userType); }
+
+    public String getProfilePhotoPath()            { return profilePhotoPath; }
+    public void setProfilePhotoPath(String path)   { this.profilePhotoPath = path; }
 }

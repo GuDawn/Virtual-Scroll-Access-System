@@ -34,6 +34,8 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/", "/index.html", "/login.html", "/register.html", "/dashboard.html").permitAll()
+                // Static pages should be public; APIs enforce auth
+                .requestMatchers("/profile.html").permitAll()
                 .requestMatchers("/api/users/register", "/api/users/login", "/api/users/guest").permitAll()
                 .requestMatchers("/api/authenticate").permitAll()
                 .requestMatchers("/api/scrolls").permitAll()
@@ -42,7 +44,6 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/scrolls").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/scrolls/**").authenticated()
                 .requestMatchers(HttpMethod.DELETE, "/api/scrolls/**").authenticated()
-                .requestMatchers("/profile.html").authenticated()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

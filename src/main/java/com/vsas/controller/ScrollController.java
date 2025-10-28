@@ -26,6 +26,9 @@ import java.util.Optional;
 
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 
 @RestController
 @RequestMapping("/api/scrolls")
@@ -33,7 +36,7 @@ public class ScrollController {
 
     private final ScrollService scrollService;
     private final UserService userService;
-    private final Path rootLocation = Paths.get("uploads");
+    private final Path rootLocation = Paths.get("uploads/scrolls");
 
     @Autowired
     public ScrollController(ScrollService scrollService, UserService userService) {
@@ -55,8 +58,17 @@ public class ScrollController {
         }
         
         try {
-            Path destinationFile = this.rootLocation.resolve(Paths.get(file.getOriginalFilename()))
-                    .normalize().toAbsolutePath();
+            Files.createDirectories(this.rootLocation);
+
+            // Basic sanitization and unique name
+            String original = file.getOriginalFilename();
+            String ext = "";
+            if (original != null) {
+                int idx = original.lastIndexOf('.');
+                if (idx >= 0) ext = original.substring(idx);
+            }
+            String safeName = java.util.UUID.randomUUID().toString().replace("-", "") + ext;
+            Path destinationFile = this.rootLocation.resolve(Paths.get(safeName)).normalize().toAbsolutePath();
             Files.copy(file.getInputStream(), destinationFile);
 
             scrollService.addScroll(name, destinationFile.toString(), uploaderId);
@@ -73,11 +85,50 @@ public class ScrollController {
         @RequestParam(required = false) Long uploaderId,
         @RequestParam(required = false) Long scrollId,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start
-        
+
 
     ) {
         List<Scroll> results = scrollService.searchScrolls(name, uploaderId, scrollId, start);
         return ResponseEntity.ok(results);
+    }
+
+    @GetMapping("/searchPage")
+    public ResponseEntity<Page<Scroll>> searchScrollsPage(
+        @RequestParam(required = false) String name,
+        @RequestParam(required = false) Long uploaderId,
+        @RequestParam(required = false) Long scrollId,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+        @PageableDefault(size = 10, sort = "uploadDate", direction = org.springframework.data.domain.Sort.Direction.DESC) Pageable pageable
+    ) {
+        return ResponseEntity.ok(scrollService.searchScrollsPage(name, uploaderId, scrollId, start, pageable));
+    }
+
+    // Preview endpoint: does not increment download count
+    @GetMapping("/{id}/preview")
+    public ResponseEntity<Resource> previewScroll(@PathVariable Long id, Authentication authentication) {
+        // Preview is allowed for any authenticated user including GUEST (per spec: guests can preview)
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        Scroll scroll = scrollService.getScrollById(id);
+        try {
+            Path file = Paths.get(scroll.getFilePath());
+            Resource resource = new UrlResource(file.toUri());
+            if (resource.exists() && resource.isReadable()) {
+                String contentType = Files.probeContentType(file);
+                return ResponseEntity.ok()
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                        .contentType(org.springframework.http.MediaType.parseMediaType(contentType != null ? contentType : "application/octet-stream"))
+                        .body(resource);
+            } else {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+            }
+        } catch (MalformedURLException e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        } catch (IOException io) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     @GetMapping("/{id}/download")
@@ -125,6 +176,11 @@ public class ScrollController {
     public ResponseEntity<List<Scroll>> getAllScrolls() {
         List<Scroll> scrolls = scrollService.getAllScrolls();
         return ResponseEntity.ok(scrolls);
+    }
+
+    @GetMapping("/page")
+    public ResponseEntity<Page<Scroll>> getAllScrollsPage(@PageableDefault(size = 10, sort = "uploadDate", direction = org.springframework.data.domain.Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(scrollService.getAllScrollsPage(pageable));
     }
 
     

@@ -16,6 +16,8 @@ import java.util.Optional;
 import java.util.List;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 public class ScrollService {
@@ -88,6 +90,11 @@ public class ScrollService {
         return scrollRepository.save(scroll);
     }
 
+    public Scroll getScrollById(Long scrollId) {
+        return scrollRepository.findById(scrollId)
+                .orElseThrow(() -> new ResourceNotFoundException("Scroll not found with id: " + scrollId));
+    }
+
     public List<Scroll> searchScrollsByName(String name) {
         return scrollRepository.findByNameContainingIgnoreCase(name);
     }
@@ -115,6 +122,10 @@ public class ScrollService {
         return scrollRepository.findAll();
     }
 
+    public Page<Scroll> getAllScrollsPage(Pageable pageable) {
+        return scrollRepository.findAll(pageable);
+    }
+
     public java.util.List<java.util.Map<String, Object>> getScrollStats() {
         java.util.List<Scroll> all = getAllScrolls();
         java.util.List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
@@ -140,5 +151,15 @@ public class ScrollService {
             out.add(row);
         }
         return out;
+    }
+
+    public Page<Scroll> searchScrollsPage(String name,
+                                          Long uploaderId,
+                                          Long scrollId,
+                                          LocalDate start,
+                                          Pageable pageable) {
+        String nameParam = (name == null || name.trim().isEmpty()) ? null : name.trim();
+        LocalDateTime startDT = (start == null) ? null : start.atStartOfDay();
+        return scrollRepository.searchPaged(nameParam, uploaderId, scrollId, startDT, pageable);
     }
 }
