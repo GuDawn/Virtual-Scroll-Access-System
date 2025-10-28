@@ -135,4 +135,29 @@ class ScrollControllerUnitTest {
         ResponseEntity<?> r3 = controller.getAdminScrollStats(new UsernamePasswordAuthenticationToken("a", "p", java.util.List.of()));
         assertEquals(200, r3.getStatusCode().value());
     }
+
+    @Test
+    void previewScroll_ok_inlineAndNoIncrement() throws Exception {
+        java.nio.file.Path tmp = java.nio.file.Files.createTempFile("preview", ".txt");
+        java.nio.file.Files.writeString(tmp, "hello preview");
+        Scroll s = new Scroll(); s.setId(2L); s.setFilePath(tmp.toString());
+        when(scrollService.getScrollById(2L)).thenReturn(s);
+
+        ResponseEntity<?> ok = controller.previewScroll(2L, new UsernamePasswordAuthenticationToken("u", "p", java.util.List.of()));
+        assertEquals(200, ok.getStatusCode().value());
+        assertNotNull(ok.getBody());
+        // ensure we did not touch increment path
+        verify(scrollService, times(0)).getScrollAndIncrementDownload(anyLong());
+    }
+
+    @Test
+    void paginationEndpoints_delegateToService() {
+        org.springframework.data.domain.Pageable p = org.springframework.data.domain.PageRequest.of(0, 10);
+        org.springframework.data.domain.Page<Scroll> page = new org.springframework.data.domain.PageImpl<>(java.util.List.of());
+        when(scrollService.getAllScrollsPage(p)).thenReturn(page);
+        assertEquals(200, controller.getAllScrollsPage(p).getStatusCode().value());
+
+        when(scrollService.searchScrollsPage(eq("k"), isNull(), isNull(), isNull(), eq(p))).thenReturn(page);
+        assertEquals(200, controller.searchScrollsPage("k", null, null, null, p).getStatusCode().value());
+    }
 }
