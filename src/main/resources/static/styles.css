@@ -1,6 +1,51 @@
-body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 0 0 40px 0; }
-h1, h2, h3 { margin: 12px; }
-.container { padding: 12px; }
-button { cursor: pointer; }
-.panel { margin: 10px 0; }
-.admin-tabs button { margin-right: 6px; }
+:root{
+  --bg:#f7f8fa;
+  --card:#ffffff;
+  --text:#1f2937;
+  --muted:#6b7280;
+  --primary:#2563eb;
+  --primary-600:#1d4ed8;
+  --border:#e5e7eb;
+  --danger:#ef4444;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{font-family: Inter, Arial, Helvetica, sans-serif; background:var(--bg); color:var(--text); margin:0; padding:0 0 48px 0}
+h1,h2,h3{margin:12px}
+.container{padding:16px}
+button{cursor:pointer; border:1px solid var(--border); background:var(--card); color:var(--text); border-radius:8px; padding:8px 12px; transition:.15s}
+button:hover{background:#f3f4f6}
+button.primary{background:var(--primary); color:#fff; border-color:var(--primary)}
+button.primary:hover{background:var(--primary-600)}
+button.danger{background:var(--danger); color:#fff; border-color:var(--danger)}
+.panel{margin:12px 0; padding:12px; background:var(--card); border:1px solid var(--border); border-radius:12px}
+.admin-tabs button{margin-right:6px}
+
+/* Top bar */
+.topbar{position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:12px; padding:10px 16px; background:var(--card); border-bottom:1px solid var(--border)}
+.brand{font-weight:700}
+.spacer{flex:1}
+.userbox{display:flex; align-items:center; gap:10px}
+.avatar{width:36px; height:36px; border-radius:50%; object-fit:cover; background:#eee}
+
+/* Forms */
+label{display:block; font-size:13px; color:var(--muted); margin:8px 0 4px}
+input[type="text"],input[type="number"],input[type="date"],input[type="email"],input[type="password"],input[type="file"]{
+  width:100%; max-width:360px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; outline:none
+}
+input:focus{border-color:var(--primary)}
+
+/* Lists & tables */
+ul{padding-left:18px}
+table{border-collapse:collapse; width:100%; background:var(--card); border-radius:12px; overflow:hidden}
+th,td{border:1px solid var(--border); padding:8px 10px; text-align:left}
+th{background:#fafafa}
+
+/* Modal */
+.modal{position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.45)}
+.modal-content{background:var(--card); max-width:80vw; max-height:80vh; overflow:auto; padding:14px; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.15)}
+.modal-header{display:flex; align-items:center; justify-content:space-between}
+
+/* Pager */
+.pager{display:flex; align-items:center; gap:8px; margin:8px 0}

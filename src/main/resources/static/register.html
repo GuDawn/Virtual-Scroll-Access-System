@@ -3,11 +3,18 @@
 <head>
     <title>Register - VSAS</title>
     <meta charset="UTF-8">
+    <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+    <div class="topbar">
+        <div class="brand">VSAS</div>
+        <div class="spacer"></div>
+        <a href="/index.html"><button>Home</button></a>
+    </div>
+    <div class="container">
     <h1>Register</h1>
     
-    <div id="register-section">
+    <div id="register-section" class="panel">
         <input type="text" id="register-username" placeholder="Username">
         <input type="email" id="register-email" placeholder="Email">
         <input type="text" id="register-fullname" placeholder="Full Name">
@@ -16,6 +23,7 @@
         <button onclick="register()">Register</button>
         <div id="register-result"></div>
         <p><a href="/index.html">Back to Main Page</a></p>
+    </div>
     </div>
     
     <script>
