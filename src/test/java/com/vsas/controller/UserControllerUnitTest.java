@@ -165,4 +165,36 @@ class UserControllerUnitTest {
         doThrow(new ResourceNotFoundException("not found")).when(userService).updateUserType(99L, "ADMIN");
         assertEquals(404, controller.updateUserType(new UsernamePasswordAuthenticationToken("u", "p", java.util.List.of()), 99L, "ADMIN").getStatusCode().value());
     }
+
+    @Test
+    void uploadProfilePhoto_and_getPhoto() throws Exception {
+        // current user GENERAL can upload own photo
+        User current = new User(); current.setId(7L); current.setUsername("u"); current.setUserType("GENERAL");
+        when(userService.findByUsername("u")).thenReturn(java.util.Optional.of(current));
+
+        byte[] data = new byte[]{(byte)0xFF,(byte)0xD8,(byte)0xFF}; // minimal jpeg header
+        org.springframework.mock.web.MockMultipartFile mf = new org.springframework.mock.web.MockMultipartFile("file","a.jpg","image/jpeg",data);
+        ResponseEntity<?> ok = controller.uploadProfilePhoto(7L, mf, new UsernamePasswordAuthenticationToken("u","p", java.util.List.of()));
+        assertEquals(200, ok.getStatusCode().value());
+
+        // not found when no photo path set
+        User other = new User(); other.setId(8L); other.setUsername("x"); other.setUserType("GENERAL");
+        when(userService.findById(8L)).thenReturn(java.util.Optional.of(other));
+        assertEquals(404, controller.getUserPhoto(8L, new UsernamePasswordAuthenticationToken("u","p", java.util.List.of())).getStatusCode().value());
+    }
+
+    @Test
+    void uploadProfilePhoto_invalidType_and_payloadTooLarge() {
+        User current = new User(); current.setId(7L); current.setUsername("u"); current.setUserType("GENERAL");
+        when(userService.findByUsername("u")).thenReturn(java.util.Optional.of(current));
+
+        // invalid type
+        org.springframework.mock.web.MockMultipartFile bad = new org.springframework.mock.web.MockMultipartFile("file","a.txt","text/plain","x".getBytes());
+        assertEquals(400, controller.uploadProfilePhoto(7L, bad, new UsernamePasswordAuthenticationToken("u","p", java.util.List.of())).getStatusCode().value());
+
+        // big payload (simulate by length > 2MB)
+        byte[] big = new byte[2*1024*1024 + 1];
+        org.springframework.mock.web.MockMultipartFile bigf = new org.springframework.mock.web.MockMultipartFile("file","b.jpg","image/jpeg", big);
+        assertEquals(413, controller.uploadProfilePhoto(7L, bigf, new UsernamePasswordAuthenticationToken("u","p", java.util.List.of())).getStatusCode().value());
+    }
 }
