@@ -10,7 +10,13 @@ pipeline {
 
     stage('Build') {
       steps {
-        sh './gradlew clean build -x test'
+        // Ensure Gradle wrapper is executable and has Unix line endings, then build
+        sh '''
+          set -e
+          chmod +x gradlew || true
+          sed -i 's/\r$//' gradlew || true
+          ./gradlew clean build -x test
+        '''
       }
     }
 
