@@ -19,7 +19,7 @@ gradle build
 
 ### Run
 ```bash
-gradle run
+./gradlew bootRun
 ```
 
 ### Running with profiles (dev vs production)
@@ -46,3 +46,19 @@ Run with default profile (SQLite):
 ```bash
 gradle test
 ```
+
+### Package executable JAR
+
+```bash
+./gradlew clean bootJar
+```
+
+The runnable JAR will be created under `build/libs/`. Run it with:
+
+```bash
+java -jar build/libs/*.jar
+```
+
+Notes:
+- Uploaded files are stored under `uploads/scrolls` and profile photos under `uploads/profile_photos`.
+- Default server port is configured in `src/main/resources/application.properties` (`server.port`).

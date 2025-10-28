@@ -18,6 +18,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
 
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +35,7 @@ public class UserController {
     private final AuthenticationManager authenticationManager;
     private final JwtUtil jwtUtil;
     private final CustomUserDetailsService userDetailsService;
+    private final java.nio.file.Path profilePhotoRoot = java.nio.file.Paths.get("uploads/profile_photos");
 
     @Autowired
     public UserController(UserService userService, AuthenticationManager authenticationManager, JwtUtil jwtUtil, CustomUserDetailsService userDetailsService) {
@@ -236,6 +241,7 @@ public class UserController {
         dto.setFullName(user.getFullName());
         dto.setPhone(user.getPhone());
         dto.setUserType(user.getUserType());
+        dto.setHasProfilePhoto(user.getProfilePhotoPath() != null && !user.getProfilePhotoPath().isBlank());
         return dto;
     }
 
@@ -285,6 +291,114 @@ public class UserController {
             return ResponseEntity.status(HttpStatus.CREATED).body(convertToDto(saved));
         } catch (com.vsas.exception.UserAlreadyExistsException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+    }
+
+    @PostMapping("/{id}/photo")
+    public ResponseEntity<?> uploadProfilePhoto(@PathVariable Long id,
+                                                @RequestParam("file") MultipartFile file,
+                                                Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        String currentUsername = authentication.getName();
+        User currentUser = userService.findByUsername(currentUsername).orElse(null);
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        boolean isAdmin = "ADMIN".equals(currentUser.getUserType());
+        if (!isAdmin && !currentUser.getId().equals(id)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body("No file provided");
+        }
+
+        String contentType = file.getContentType();
+        if (contentType == null || !(contentType.equalsIgnoreCase("image/jpeg") || contentType.equalsIgnoreCase("image/png"))) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Only JPEG/PNG allowed");
+        }
+
+        // Limit size to 2MB
+        if (file.getSize() > 2 * 1024 * 1024) {
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body("File too large (max 2MB)");
+        }
+
+        try {
+            java.nio.file.Files.createDirectories(profilePhotoRoot);
+            String ext = contentType.equalsIgnoreCase("image/png") ? ".png" : ".jpg";
+            String filename = java.util.UUID.randomUUID().toString().replace("-", "") + ext;
+            java.nio.file.Path dest = profilePhotoRoot.resolve(filename).normalize().toAbsolutePath();
+            java.nio.file.Files.copy(file.getInputStream(), dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+
+            // update user with path
+            currentUser = isAdmin ? userService.findById(id).orElseThrow() : currentUser;
+            currentUser.setProfilePhotoPath(dest.toString());
+            userService.save(currentUser);
+
+            return ResponseEntity.ok().build();
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Upload failed");
+        }
+    }
+
+    @GetMapping("/{id}/photo")
+    public ResponseEntity<Resource> getUserPhoto(@PathVariable Long id, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        User target = userService.findById(id).orElse(null);
+        if (target == null || target.getProfilePhotoPath() == null) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            java.nio.file.Path file = java.nio.file.Paths.get(target.getProfilePhotoPath());
+            Resource resource = new UrlResource(file.toUri());
+            if (!resource.exists() || !resource.isReadable()) {
+                return ResponseEntity.notFound().build();
+            }
+            String contentType = java.nio.file.Files.probeContentType(file);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                    .header(HttpHeaders.CACHE_CONTROL, "max-age=3600")
+                    .header(HttpHeaders.PRAGMA, "public")
+                    .header("X-Content-Type-Options", "nosniff")
+                    .contentType(org.springframework.http.MediaType.parseMediaType(contentType != null ? contentType : "application/octet-stream"))
+                    .body(resource);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @GetMapping("/profile/photo")
+    public ResponseEntity<Resource> getCurrentUserPhoto(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        String currentUsername = authentication.getName();
+        User currentUser = userService.findByUsername(currentUsername).orElse(null);
+        if (currentUser == null || currentUser.getProfilePhotoPath() == null) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            java.nio.file.Path file = java.nio.file.Paths.get(currentUser.getProfilePhotoPath());
+            Resource resource = new UrlResource(file.toUri());
+            if (!resource.exists() || !resource.isReadable()) {
+                return ResponseEntity.notFound().build();
+            }
+            String contentType = java.nio.file.Files.probeContentType(file);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                    .header(HttpHeaders.CACHE_CONTROL, "max-age=3600")
+                    .header(HttpHeaders.PRAGMA, "public")
+                    .header("X-Content-Type-Options", "nosniff")
+                    .contentType(org.springframework.http.MediaType.parseMediaType(contentType != null ? contentType : "application/octet-stream"))
+                    .body(resource);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 

@@ -6,7 +6,15 @@
 </head>
 <body>
     <h1>Update Profile</h1>
-    
+
+    <div id="avatar-section">
+        <h2>Profile Photo</h2>
+        <img id="avatar-preview" alt="avatar" style="width:100px;height:100px;border-radius:50%;object-fit:cover;background:#eee;display:block;margin-bottom:8px;" />
+        <input type="file" id="avatar-file" accept="image/png,image/jpeg">
+        <button type="button" onclick="uploadPhoto()">Upload Photo</button>
+        <div id="avatar-result"></div>
+    </div>
+
     <div id="user-info-section">
         <h2>Update User Information</h2>
         <form id="update-profile-form">
@@ -104,6 +112,11 @@
             if (!checkAuth()) return;
             
             loadUserProfile();
+            // load avatar
+            authenticatedFetch('/api/users/profile')
+              .then(r=> r.ok?r.json():Promise.reject(new Error('failed')))
+              .then(u=> loadAvatar(u.id))
+              .catch(()=>{});
         };
         
         // Load current user profile
@@ -242,6 +255,31 @@
             localStorage.removeItem('userType');
             // redirect to login page
             window.location.href = '/login.html';
+        }
+
+        function loadAvatar(userId){
+            const token = getJwtToken(); if(!token) return;
+            fetch('/api/users/'+userId+'/photo', { headers: { 'Authorization': 'Bearer ' + token }})
+            .then(res => { if (!res.ok) throw new Error('no avatar'); return res.blob(); })
+            .then(blob => { document.getElementById('avatar-preview').src = URL.createObjectURL(blob); })
+            .catch(()=>{ /* default */ });
+        }
+
+        function uploadPhoto(){
+            const fileInput = document.getElementById('avatar-file');
+            const f = fileInput.files && fileInput.files[0];
+            if (!f) { document.getElementById('avatar-result').textContent = 'Please select a photo'; return; }
+            if (!(f.type==='image/png' || f.type==='image/jpeg')) { document.getElementById('avatar-result').textContent='Only JPEG/PNG allowed'; return; }
+            if (f.size > 2*1024*1024) { document.getElementById('avatar-result').textContent='Max 2MB'; return; }
+            authenticatedFetch('/api/users/profile')
+              .then(r=> r.ok?r.json():Promise.reject(new Error('failed')))
+              .then(u=>{
+                const fd = new FormData(); fd.append('file', f);
+                const token = getJwtToken();
+                return fetch('/api/users/'+u.id+'/photo', { method:'POST', headers: { 'Authorization': 'Bearer ' + token }, body: fd });
+              })
+              .then(r=>{ if (!r.ok) throw new Error('Upload failed'); document.getElementById('avatar-result').textContent='Uploaded'; loadUserProfile(); authenticatedFetch('/api/users/profile').then(rr=>rr.json()).then(u=> loadAvatar(u.id)); })
+              .catch(e => document.getElementById('avatar-result').textContent = e.message);
         }
     </script>
 </body>
