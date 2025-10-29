@@ -30,6 +30,12 @@
         function register() {
             const username = document.getElementById('register-username').value;
             const email = document.getElementById('register-email').value;
+            // Email validation
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                document.getElementById('register-result').innerHTML = '<p>Please enter a valid email address!</p>';
+                return;
+            }
             const fullName = document.getElementById('register-fullname').value;
             const password = document.getElementById('register-password').value;
             const confirmPassword = document.getElementById('register-confirm-password').value;

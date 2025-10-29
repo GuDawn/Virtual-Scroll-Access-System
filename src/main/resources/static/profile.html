@@ -157,7 +157,29 @@
             if (!checkAuth()) return;
             
             const userData = {
-                email: document.getElementById('email').value,
+                email: (function(){
+                    const emailVal = document.getElementById('email').value.trim();
+                    const phoneVal = document.getElementById('phone').value.trim();
+                    const resultEl = document.getElementById('profile-update-result');
+                    resultEl.innerHTML = '';
+
+                    // 简单邮箱正则
+                    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                    // 电话允许可选国家码和 7-15 位数字（可含空格或短横）
+                    const phoneRe = /^(\+?\d{1,3}[- ]?)?[\d\- ]{7,15}$/;
+
+                    if (!emailVal || !emailRe.test(emailVal)) {
+                        resultEl.innerHTML = '<p>Invalid email format.</p>';
+                        throw new Error('Invalid email');
+                    }
+
+                    if (phoneVal && !phoneRe.test(phoneVal)) {
+                        resultEl.innerHTML = '<p>Invalid phone format.</p>';
+                        throw new Error('Invalid phone');
+                    }
+
+                    return emailVal;
+                })(),
                 fullName: document.getElementById('full-name').value,
                 phone: document.getElementById('phone').value,
                 customIdKey: document.getElementById('custom-id-key').value
