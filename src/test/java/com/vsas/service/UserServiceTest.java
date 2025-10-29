@@ -296,4 +296,103 @@ class UserServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> userService.updateUserType(1L, "invalid"));
     }
+
+    @Test
+    void registerUser_whenUserTypePreSet_keepsProvidedType() {
+        User user = new User();
+        user.setUsername("preset");
+        user.setPassword("p");
+        user.setEmail("preset@vsas");
+        user.setUserType("ADMIN");
+
+        when(userRepository.findByUsername("preset")).thenReturn(java.util.Optional.empty());
+        when(userRepository.findByEmail("preset@vsas")).thenReturn(java.util.Optional.empty());
+        when(passwordEncoder.encode("p")).thenReturn("enc");
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+
+        User saved = userService.registerUser(user);
+        org.junit.jupiter.api.Assertions.assertEquals("ADMIN", saved.getUserType());
+    }
+
+    @Test
+    void findById_delegatesToRepository() {
+        when(userRepository.findById(42L)).thenReturn(java.util.Optional.of(new User()));
+        org.junit.jupiter.api.Assertions.assertTrue(userService.findById(42L).isPresent());
+    }
+
+    @Test
+    void updateUserProfile_whenUserMissing_throwsNotFound() {
+        when(userRepository.findById(10L)).thenReturn(java.util.Optional.empty());
+        org.junit.jupiter.api.Assertions.assertThrows(ResourceNotFoundException.class, () -> userService.updateUserProfile(10L, new User()));
+    }
+
+    @Test
+    void login_whenUserNotFound_returnsEmpty() {
+        when(userRepository.findByUsername("nouser")).thenReturn(java.util.Optional.empty());
+        org.junit.jupiter.api.Assertions.assertTrue(userService.login("nouser","pw").isEmpty());
+    }
+
+    @Test
+    void isGuestUser_falseCases() {
+        when(userRepository.findById(1L)).thenReturn(java.util.Optional.empty());
+        org.junit.jupiter.api.Assertions.assertFalse(userService.isGuestUser(1L));
+        User u = new User(); u.setUserType("GENERAL");
+        when(userRepository.findById(2L)).thenReturn(java.util.Optional.of(u));
+        org.junit.jupiter.api.Assertions.assertFalse(userService.isGuestUser(2L));
+    }
+
+    @Test
+    void updateUserType_whenUserMissing_throws() {
+        when(userRepository.findById(9L)).thenReturn(java.util.Optional.empty());
+        org.junit.jupiter.api.Assertions.assertThrows(ResourceNotFoundException.class, () -> userService.updateUserType(9L, "ADMIN"));
+    }
+
+    @Test
+    void updateUserType_withNullType_throws() {
+        User u = new User(); u.setId(3L); u.setUserType("GENERAL");
+        when(userRepository.findById(3L)).thenReturn(java.util.Optional.of(u));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> userService.updateUserType(3L, null));
+    }
+
+    @Test
+    void save_delegatesToRepository() {
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+        User out = userService.save(new User());
+        org.junit.jupiter.api.Assertions.assertNotNull(out);
+    }
+
+    @Test
+    void registerUser_withCustomIdKeyUnique_shouldCreateUser() {
+        User user = new User(); user.setUsername("cid"); user.setPassword("p"); user.setEmail("cid@vsas"); user.setCustomIdKey("C1");
+        when(userRepository.findByUsername("cid")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("cid@vsas")).thenReturn(Optional.empty());
+        when(userRepository.existsByCustomIdKey("C1")).thenReturn(false);
+        when(passwordEncoder.encode("p")).thenReturn("enc");
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+        User saved = userService.registerUser(user);
+        assertEquals("C1", saved.getCustomIdKey());
+    }
+
+    @Test
+    void updateUserProfile_withoutCustomIdKey_skipsUniquenessCheck() {
+        User existing = new User(); existing.setId(1L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+        User patch = new User(); patch.setEmail("e@a");
+        User saved = userService.updateUserProfile(1L, patch);
+        assertEquals("e@a", saved.getEmail());
+        verify(userRepository, never()).findByCustomIdKey(anyString());
+    }
+
+    @Test
+    void updateUserProfile_whenCustomIdTakenBySameUser_allows() {
+        User existing = new User(); existing.setId(1L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(userRepository.findByCustomIdKey("ME")).thenReturn(Optional.of(existing));
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+        User patch = new User(); patch.setCustomIdKey("ME");
+        User saved = userService.updateUserProfile(1L, patch);
+        assertEquals("ME", saved.getCustomIdKey());
+    }
 }
+

@@ -177,5 +177,131 @@ class ScrollServiceTest {
         assertEquals(7L, stats.get(0).get("uploaderId"));
         assertEquals("u", stats.get(0).get("uploaderName"));
     }
+
+    @Test
+    void searchScrolls_withNullParametersPassesNullsToRepository() {
+        when(scrollRepository.search(null, null, null, null)).thenReturn(List.of());
+        List<Scroll> result = scrollService.searchScrolls("   ", null, null, null);
+        assertNotNull(result);
+        verify(scrollRepository).search(null, null, null, null);
+    }
+
+    @Test
+    void getAllScrollsVariantsDelegateToRepository() {
+        List<Scroll> scrolls = List.of(new Scroll());
+        when(scrollRepository.findAll()).thenReturn(scrolls);
+
+        assertEquals(scrolls, scrollService.getAllScrolls());
+        assertEquals(scrolls, scrollService.getAllScrollsForUser());
+    }
+
+    @Test
+    void searchScrollsPage_andGetAllScrollsPage_delegateWithNormalizedInputs() {
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 20);
+        org.springframework.data.domain.Page<Scroll> page = new org.springframework.data.domain.PageImpl<>(List.of());
+        when(scrollRepository.findAll(pageable)).thenReturn(page);
+        when(scrollRepository.searchPaged(null, null, null, null, pageable)).thenReturn(page);
+
+        assertEquals(page, scrollService.getAllScrollsPage(pageable));
+        assertEquals(page, scrollService.searchScrollsPage("   ", null, null, null, pageable));
+        verify(scrollRepository).searchPaged(null, null, null, null, pageable);
+    }
+
+    @Test
+    void deleteScroll_whenScrollMissing_throwsNotFound() {
+        when(scrollRepository.findById(100L)).thenReturn(java.util.Optional.empty());
+        org.junit.jupiter.api.Assertions.assertThrows(ResourceNotFoundException.class, () -> scrollService.deleteScroll(100L, 1L));
+    }
+
+    @Test
+    void deleteScroll_whenRequestingUserMissing_throwsNotFound() {
+        Scroll scroll = new Scroll(); scroll.setId(10L); scroll.setUploader(new User()); scroll.getUploader().setId(2L);
+        when(scrollRepository.findById(10L)).thenReturn(java.util.Optional.of(scroll));
+        when(userRepository.findById(3L)).thenReturn(java.util.Optional.empty());
+        org.junit.jupiter.api.Assertions.assertThrows(ResourceNotFoundException.class, () -> scrollService.deleteScroll(10L, 3L));
+    }
+
+    @Test
+    void updateScroll_whenScrollMissing_throwsNotFound() {
+        when(scrollRepository.findById(9L)).thenReturn(java.util.Optional.empty());
+        org.junit.jupiter.api.Assertions.assertThrows(ResourceNotFoundException.class, () -> scrollService.updateScroll(9L, "n", 1L));
+    }
+
+    @Test
+    void updateScroll_whenRequesterMissing_throwsNotFound() {
+        Scroll scroll = new Scroll(); scroll.setId(9L); scroll.setUploader(new User()); scroll.getUploader().setId(2L);
+        when(scrollRepository.findById(9L)).thenReturn(java.util.Optional.of(scroll));
+        when(userRepository.findById(3L)).thenReturn(java.util.Optional.empty());
+        org.junit.jupiter.api.Assertions.assertThrows(ResourceNotFoundException.class, () -> scrollService.updateScroll(9L, "n", 3L));
+    }
+
+    @Test
+    void getScrollAndIncrementDownload_whenMissing_throwsNotFound() {
+        when(scrollRepository.findById(7L)).thenReturn(java.util.Optional.empty());
+        org.junit.jupiter.api.Assertions.assertThrows(ResourceNotFoundException.class, () -> scrollService.getScrollAndIncrementDownload(7L));
+    }
+
+    @Test
+    void getScrollById_whenMissing_throwsNotFound() {
+        when(scrollRepository.findById(8L)).thenReturn(java.util.Optional.empty());
+        org.junit.jupiter.api.Assertions.assertThrows(ResourceNotFoundException.class, () -> scrollService.getScrollById(8L));
+    }
+
+    @Test
+    void searchScrollsByName_delegates() {
+        when(scrollRepository.findByNameContainingIgnoreCase("x")).thenReturn(java.util.List.of());
+        org.junit.jupiter.api.Assertions.assertNotNull(scrollService.searchScrollsByName("x"));
+    }
+
+    @Test
+    void getScrollStats_handlesNullUploader() {
+        Scroll s = new Scroll(); s.setId(1L); s.setName("N"); s.setUploadDate(java.time.LocalDateTime.now()); s.setDownloadCount(1);
+        when(scrollRepository.findAll()).thenReturn(java.util.List.of(s));
+        java.util.List<java.util.Map<String,Object>> stats = scrollService.getScrollStats();
+        org.junit.jupiter.api.Assertions.assertNull(stats.get(0).get("uploaderId"));
+        org.junit.jupiter.api.Assertions.assertNull(stats.get(0).get("uploaderName"));
+    }
+
+    @Test
+    void searchScrollsPage_coversNullAndNonNull() {
+        org.springframework.data.domain.Pageable p = org.springframework.data.domain.PageRequest.of(0,10);
+        org.springframework.data.domain.Page<Scroll> page = new org.springframework.data.domain.PageImpl<>(java.util.List.of());
+        when(scrollRepository.searchPaged(null, null, null, null, p)).thenReturn(page);
+        when(scrollRepository.searchPaged("k", 1L, 2L, null, p)).thenReturn(page);
+        org.junit.jupiter.api.Assertions.assertEquals(page, scrollService.searchScrollsPage(null, null, null, null, p));
+        org.junit.jupiter.api.Assertions.assertEquals(page, scrollService.searchScrollsPage("k", 1L, 2L, null, p));
+    }
+
+    @Test
+    void searchScrolls_nameNull_andNonNull_coverBothSides() {
+        when(scrollRepository.search(null, null, null, null)).thenReturn(java.util.List.of());
+        when(scrollRepository.search("abc", null, null, null)).thenReturn(java.util.List.of());
+        scrollService.searchScrolls(null, null, null, null);
+        scrollService.searchScrolls("abc", null, null, null);
+        verify(scrollRepository).search(null, null, null, null);
+        verify(scrollRepository).search("abc", null, null, null);
+    }
+
+    @Test
+    void searchScrollsPage_nameNull_andNonNull_coverBothSides() {
+        org.springframework.data.domain.Pageable p = org.springframework.data.domain.PageRequest.of(0, 10);
+        org.springframework.data.domain.Page<Scroll> page = new org.springframework.data.domain.PageImpl<>(java.util.List.of());
+        when(scrollRepository.searchPaged(null, null, null, null, p)).thenReturn(page);
+        when(scrollRepository.searchPaged("abc", null, null, null, p)).thenReturn(page);
+        scrollService.searchScrollsPage(null, null, null, null, p);
+        scrollService.searchScrollsPage("abc", null, null, null, p);
+        verify(scrollRepository).searchPaged(null, null, null, null, p);
+        verify(scrollRepository).searchPaged("abc", null, null, null, p);
+    }
+
+    @Test
+    void searchScrollsPage_withStartDate_convertsToStartOfDay() {
+        org.springframework.data.domain.Pageable p = org.springframework.data.domain.PageRequest.of(0, 5);
+        org.springframework.data.domain.Page<Scroll> page = new org.springframework.data.domain.PageImpl<>(java.util.List.of());
+        when(scrollRepository.searchPaged(any(), any(), any(), any(), eq(p))).thenReturn(page);
+        java.time.LocalDate start = java.time.LocalDate.now();
+        assertEquals(page, scrollService.searchScrollsPage(null, null, null, start, p));
+        verify(scrollRepository).searchPaged(null, null, null, start.atStartOfDay(), p);
+    }
 }
 
