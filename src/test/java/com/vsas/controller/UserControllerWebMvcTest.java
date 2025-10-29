@@ -82,7 +82,7 @@ class UserControllerWebMvcTest {
     @Test
     void registerUser_createsAndReturnsDto() throws Exception {
         RegisterRequestDto dto = new RegisterRequestDto();
-        dto.setUsername("new"); dto.setPassword("p"); dto.setEmail("n@a");
+        dto.setUsername("new"); dto.setPassword("Password1A"); dto.setEmail("n@a");
 
         User saved = new User(); saved.setId(10L); saved.setUsername("new"); saved.setEmail("n@a");
         when(userService.registerUser(any(User.class))).thenReturn(saved);

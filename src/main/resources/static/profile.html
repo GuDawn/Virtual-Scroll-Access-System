@@ -208,6 +208,8 @@
                         window.location.href = '/login.html';
                     } else if (response.status === 403) {
                         document.getElementById('profile-update-result').innerHTML = '<p>Access denied. Only admins can update other users\' profiles.</p>';
+                    } else if (response.status === 409) {
+                        document.getElementById('profile-update-result').innerHTML = '<p>Custom ID key already in use. Please choose a different ID.</p>';
                     } else {
                         document.getElementById('profile-update-result').innerHTML = '<p>Failed to update profile.</p>';
                     }

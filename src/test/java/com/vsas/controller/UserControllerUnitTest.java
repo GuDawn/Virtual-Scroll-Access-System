@@ -49,7 +49,7 @@ class UserControllerUnitTest {
     void registerUser_createsUserAndReturnsDto() {
         RegisterRequestDto dto = new RegisterRequestDto();
         dto.setUsername("newuser");
-        dto.setPassword("pass");
+        dto.setPassword("Password1A");
         dto.setEmail("new@vsas");
         dto.setFullName("New User");
         dto.setPhone("123456");
@@ -73,7 +73,7 @@ class UserControllerUnitTest {
     void authenticateUser_successfulReturnsJwt() {
         AuthenticationRequestDto req = new AuthenticationRequestDto();
         req.setUsername("u");
-        req.setPassword("p");
+        req.setPassword("Password1A");
 
         UserDetails details = org.springframework.security.core.userdetails.User.withUsername("u")
                 .password("enc")
@@ -99,7 +99,7 @@ class UserControllerUnitTest {
     void loginUser_successfulDelegatesToServices() {
         LoginRequestDto req = new LoginRequestDto();
         req.setUsername("loginUser");
-        req.setPassword("pw");
+        req.setPassword("Password1A");
 
         UserDetails details = org.springframework.security.core.userdetails.User.withUsername("loginUser")
                 .password("enc")
@@ -229,7 +229,7 @@ class UserControllerUnitTest {
 
         RegisterRequestDto dto = new RegisterRequestDto();
         dto.setUsername("new");
-        dto.setPassword("pw");
+        dto.setPassword("Password1A");
         dto.setEmail("new@vsas");
         dto.setFullName("New User");
         dto.setPhone("123");
@@ -270,7 +270,7 @@ class UserControllerUnitTest {
 
         RegisterRequestDto dto = new RegisterRequestDto();
         dto.setUsername("member");
-        dto.setPassword("pw");
+        dto.setPassword("Password1A");
         dto.setEmail("member@vsas");
         dto.setFullName("Member");
 
@@ -408,7 +408,7 @@ class UserControllerUnitTest {
     @Test
     void authenticateUser_unauthorizedOnBadCredentials() {
         var req = new com.vsas.dto.auth.AuthenticationRequestDto();
-        req.setUsername("u"); req.setPassword("p");
+        req.setUsername("u"); req.setPassword("Password1A");
         when(userService.findByUsername("u")).thenReturn(Optional.of(new User()));
         doThrow(new RuntimeException("bad")).when(authenticationManager).authenticate(any());
         assertEquals(401, controller.authenticateUser(req).getStatusCode().value());
@@ -417,7 +417,7 @@ class UserControllerUnitTest {
     @Test
     void authenticateUser_userNotFound_returns401() {
         var req = new com.vsas.dto.auth.AuthenticationRequestDto();
-        req.setUsername("u"); req.setPassword("p");
+        req.setUsername("u"); req.setPassword("Password1A");
         when(userService.findByUsername("u")).thenReturn(Optional.empty());
         assertEquals(401, controller.authenticateUser(req).getStatusCode().value());
     }
@@ -496,7 +496,7 @@ class UserControllerUnitTest {
 
     @Test
     void adminCreateUser_variousBranches() {
-        RegisterRequestDto rq = new RegisterRequestDto(); rq.setUsername("x"); rq.setPassword("p"); rq.setEmail("e");
+        RegisterRequestDto rq = new RegisterRequestDto(); rq.setUsername("x"); rq.setPassword("Password1A"); rq.setEmail("e");
         // unauthenticated
         assertEquals(401, controller.adminCreateUser(null, rq, "GENERAL").getStatusCode().value());
         // current user not found
@@ -582,7 +582,7 @@ class UserControllerUnitTest {
         when(userService.findByUsername("admin")).thenReturn(Optional.of(admin));
 
         RegisterRequestDto dto = new RegisterRequestDto();
-        dto.setUsername("member"); dto.setPassword("pw"); dto.setEmail("m@vsas"); dto.setFullName("Member");
+        dto.setUsername("member"); dto.setPassword("Password1A"); dto.setEmail("m@vsas"); dto.setFullName("Member");
 
         User saved = new User(); saved.setId(100L); saved.setUsername("member"); saved.setEmail("m@vsas"); saved.setUserType("GENERAL");
         when(userService.registerUser(any(User.class))).thenReturn(saved);
@@ -598,7 +598,7 @@ class UserControllerUnitTest {
         User admin = new User(); admin.setUsername("admin"); admin.setUserType("ADMIN");
         when(userService.findByUsername("admin")).thenReturn(Optional.of(admin));
 
-        RegisterRequestDto dto = new RegisterRequestDto(); dto.setUsername("x"); dto.setPassword("p"); dto.setEmail("x@vsas"); dto.setFullName("X");
+        RegisterRequestDto dto = new RegisterRequestDto(); dto.setUsername("x"); dto.setPassword("Password1A"); dto.setEmail("x@vsas"); dto.setFullName("X");
 
         User saved = new User(); saved.setId(1L); saved.setUsername("x"); saved.setEmail("x@vsas"); saved.setUserType("GENERAL"); saved.setProfilePhotoPath("   ");
         when(userService.registerUser(any(User.class))).thenReturn(saved);
@@ -643,7 +643,7 @@ class UserControllerUnitTest {
     void adminCreateUser_setsHasProfilePhotoTrue() {
         User admin = new User(); admin.setUsername("admin"); admin.setUserType("ADMIN");
         when(userService.findByUsername("admin")).thenReturn(Optional.of(admin));
-        RegisterRequestDto dto = new RegisterRequestDto(); dto.setUsername("y"); dto.setPassword("p"); dto.setEmail("y@vsas"); dto.setFullName("Y");
+        RegisterRequestDto dto = new RegisterRequestDto(); dto.setUsername("y"); dto.setPassword("Password1A"); dto.setEmail("y@vsas"); dto.setFullName("Y");
         User saved = new User(); saved.setId(2L); saved.setUsername("y"); saved.setEmail("y@vsas"); saved.setUserType("GENERAL"); saved.setProfilePhotoPath("/tmp/p.jpg");
         when(userService.registerUser(any(User.class))).thenReturn(saved);
         var auth = new UsernamePasswordAuthenticationToken("admin", "pw", java.util.List.of());
@@ -724,4 +724,5 @@ class UserControllerUnitTest {
         assertEquals("GENERAL", resp.getBody().getUserType());
     }
 }
+
 

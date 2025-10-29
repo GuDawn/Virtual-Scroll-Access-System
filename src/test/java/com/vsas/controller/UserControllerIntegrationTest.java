@@ -69,7 +69,7 @@ class UserControllerIntegrationTest {
         // Given
         RegisterRequestDto registerDto = new RegisterRequestDto();
         registerDto.setUsername("newuser");
-        registerDto.setPassword("password");
+        registerDto.setPassword("Password1A");
         registerDto.setEmail("newuser@example.com");
 
         User newUser = new User();
