@@ -46,7 +46,7 @@ public class UserController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<UserDto> registerUser(@RequestBody RegisterRequestDto registerDto) {
+    public ResponseEntity<UserDto> registerUser(@jakarta.validation.Valid @RequestBody RegisterRequestDto registerDto) {
         User newUser = new User();
         newUser.setUsername(registerDto.getUsername());
         newUser.setPassword(registerDto.getPassword());

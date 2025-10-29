@@ -1,7 +1,13 @@
 package com.vsas.dto;
 
+import jakarta.validation.constraints.Pattern;
+
 public class RegisterRequestDto {
     private String username;
+    @Pattern(
+        regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$",
+        message = "password must be at least 8 chars and include upper, lower, and digit"
+    )
     private String password;
     private String email;
     private String customIdKey;
