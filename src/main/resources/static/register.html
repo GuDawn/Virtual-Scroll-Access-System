@@ -37,13 +37,19 @@
                 return;
             }
             const fullName = document.getElementById('register-fullname').value;
-            const password = document.getElementById('register-password').value;
-            const confirmPassword = document.getElementById('register-confirm-password').value;
-            
-            if (password !== confirmPassword) {
-                document.getElementById('register-result').innerHTML = '<p>Passwords do not match!</p>';
-                return;
-            }
+        const password = document.getElementById('register-password').value;
+        const confirmPassword = document.getElementById('register-confirm-password').value;
+
+        if (password !== confirmPassword) {
+            document.getElementById('register-result').innerHTML = '<p>Passwords do not match!</p>';
+            return;
+        }
+
+        const passwordPolicy = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+        if (!passwordPolicy.test(password)) {
+            document.getElementById('register-result').innerHTML = '<p>Password must be at least 8 characters and include at least 1 uppercase letter, 1 lowercase letter, and 1 digit.</p>';
+            return;
+        }
             
             fetch('/api/users/register', {
                 method: 'POST',
@@ -60,9 +66,20 @@
             .then(response => {
                 if (response.ok) {
                     return response.json();
-                } else {
-                    throw new Error('Registration failed');
                 }
+                return response.json().then(body => {
+                    let message = 'Registration failed';
+                    if (body) {
+                        if (Array.isArray(body.errors) && body.errors.length > 0) {
+                            message = body.errors.join('<br>');
+                        } else if (typeof body.message === 'string' && body.message.trim().length > 0) {
+                            message = body.message;
+                        }
+                    }
+                    throw new Error(message);
+                }).catch(() => {
+                    throw new Error('Registration failed');
+                });
             })
             .then(data => {
                 document.getElementById('register-result').innerHTML = '<p>Registration successful!</p>';
