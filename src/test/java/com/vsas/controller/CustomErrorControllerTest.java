@@ -34,4 +34,19 @@ class CustomErrorControllerTest {
         assertEquals("forward:/error-500.html", c500.handleError(req));
         assertEquals("forward:/error.html", cOther.handleError(req));
     }
+
+    @Test
+    void handleError_withoutStatusFallsBackToDefault() {
+        ErrorAttributes attrs = new ErrorAttributes() {
+            @Override
+            public Map<String, Object> getErrorAttributes(org.springframework.web.context.request.WebRequest webRequest, ErrorAttributeOptions options) {
+                return java.util.Collections.emptyMap();
+            }
+            @Override
+            public Throwable getError(org.springframework.web.context.request.WebRequest webRequest) { return null; }
+        };
+        CustomErrorController controller = new CustomErrorController(attrs);
+        var req = new ServletWebRequest(new MockHttpServletRequest());
+        assertEquals("forward:/error.html", controller.handleError(req));
+    }
 }

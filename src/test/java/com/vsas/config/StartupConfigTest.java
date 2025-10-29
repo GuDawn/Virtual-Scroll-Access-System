@@ -100,4 +100,21 @@ class StartupConfigTest {
         // Then
         verify(userService).registerUser(any(User.class));
     }
+
+    @Test
+    void createAdminUserIfNotExists_whenRepositoryFails_logsAndContinues() {
+        when(userRepository.findAll()).thenThrow(new RuntimeException("DB down"));
+
+        assertDoesNotThrow(() -> startupConfig.createAdminUserIfNotExists());
+        verify(userService, never()).registerUser(any());
+    }
+
+    @Test
+    void createAdminUserIfNotExists_whenRegisterFails_handlesException() {
+        when(userRepository.findAll()).thenReturn(java.util.List.of());
+        when(userService.registerUser(any(User.class))).thenThrow(new RuntimeException("failure"));
+
+        assertDoesNotThrow(() -> startupConfig.createAdminUserIfNotExists());
+        verify(userService).registerUser(any(User.class));
+    }
 }

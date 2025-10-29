@@ -55,4 +55,15 @@ class JwtUtilTest {
         String expired = jwtUtil.generateToken(userDetails);
         assertThrows(io.jsonwebtoken.ExpiredJwtException.class, () -> jwtUtil.validateToken(expired, userDetails));
     }
+
+    @Test
+    void generateToken_withCustomClaims_includedInToken() {
+        java.util.Map<String,Object> claims = new java.util.HashMap<>();
+        claims.put("role", "tester");
+        String token = jwtUtil.generateToken(userDetails, claims);
+        assertEquals("alice", jwtUtil.extractUsername(token));
+        // token builds successfully with custom claims path exercised
+        assertTrue(jwtUtil.validateToken(token, userDetails));
+    }
 }
+

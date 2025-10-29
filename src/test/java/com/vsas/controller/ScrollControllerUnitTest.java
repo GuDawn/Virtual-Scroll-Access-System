@@ -11,7 +11,9 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -52,6 +54,38 @@ class ScrollControllerUnitTest {
     }
 
     @Test
+    void uploadScroll_requiresAuthenticatedUser() {
+        MockMultipartFile file = new MockMultipartFile("file", "n.txt", "text/plain", "x".getBytes());
+        ResponseEntity<?> resp = controller.uploadScroll(file, "name", 1L, null);
+        assertEquals(401, resp.getStatusCode().value());
+        verify(scrollService, never()).addScroll(any(), any(), any());
+    }
+
+    @Test
+    void uploadScroll_withUnauthenticatedToken_returnsUnauthorized() {
+        MockMultipartFile file = new MockMultipartFile("file", "n.txt", "text/plain", "x".getBytes());
+        ResponseEntity<?> resp = controller.uploadScroll(file, "name", 1L, new UsernamePasswordAuthenticationToken("u", "p"));
+        assertEquals(401, resp.getStatusCode().value());
+    }
+
+    @Test
+    void uploadScroll_handlesIoFailureGracefully() {
+        MultipartFile faulty = new MultipartFile() {
+            @Override public String getName() { return "file"; }
+            @Override public String getOriginalFilename() { return null; }
+            @Override public String getContentType() { return "text/plain"; }
+            @Override public boolean isEmpty() { return false; }
+            @Override public long getSize() { return 10; }
+            @Override public byte[] getBytes() { return new byte[0]; }
+            @Override public java.io.InputStream getInputStream() throws IOException { throw new IOException("boom"); }
+            @Override public void transferTo(java.io.File dest) { throw new UnsupportedOperationException(); }
+        };
+        ResponseEntity<?> resp = controller.uploadScroll(faulty, "name", 1L, new UsernamePasswordAuthenticationToken("u", "p", java.util.List.of()));
+        assertEquals(500, resp.getStatusCode().value());
+        verify(scrollService, never()).addScroll(any(), any(), any());
+    }
+
+    @Test
     void searchScrolls_returnsFromService() {
         when(scrollService.searchScrolls(eq("k"), isNull(), isNull(), isNull())).thenReturn(List.of());
         ResponseEntity<List<Scroll>> resp = controller.searchScrolls("k", null, null, null);
@@ -85,6 +119,28 @@ class ScrollControllerUnitTest {
         ResponseEntity<?> ok = controller.downloadScroll(9L, new UsernamePasswordAuthenticationToken("u", "p", java.util.List.of()));
         assertEquals(200, ok.getStatusCode().value());
         assertNotNull(ok.getBody());
+    }
+
+    @Test
+    void downloadScroll_whenFileMissing_throwsRuntime() {
+        User general = new User(); general.setUserType(UserType.GENERAL); general.setUsername("u");
+        when(userService.findByUsername("u")).thenReturn(Optional.of(general));
+
+        Scroll s = new Scroll(); s.setId(9L); s.setFilePath("missing-" + System.nanoTime());
+        when(scrollService.getScrollAndIncrementDownload(9L)).thenReturn(s);
+
+        assertThrows(RuntimeException.class, () -> controller.downloadScroll(9L, new UsernamePasswordAuthenticationToken("u", "p", java.util.List.of())));
+    }
+
+    @Test
+    void previewScroll_handlesUnauthorizedAndMissingFile() {
+        assertEquals(401, controller.previewScroll(1L, null).getStatusCode().value());
+
+        Scroll missing = new Scroll(); missing.setFilePath("non-existent-file-" + System.nanoTime());
+        when(scrollService.getScrollById(1L)).thenReturn(missing);
+
+        ResponseEntity<?> resp = controller.previewScroll(1L, new UsernamePasswordAuthenticationToken("u", "p", java.util.List.of()));
+        assertEquals(404, resp.getStatusCode().value());
     }
 
     @Test
@@ -160,4 +216,33 @@ class ScrollControllerUnitTest {
         when(scrollService.searchScrollsPage(eq("k"), isNull(), isNull(), isNull(), eq(p))).thenReturn(page);
         assertEquals(200, controller.searchScrollsPage("k", null, null, null, p).getStatusCode().value());
     }
+
+    @Test
+    void uploadScroll_filenameWithoutExtension_stillStores() throws Exception {
+        java.nio.file.Files.createDirectories(java.nio.file.Paths.get("uploads"));
+        org.springframework.mock.web.MockMultipartFile file = new org.springframework.mock.web.MockMultipartFile("file", "nofile", "text/plain", "x".getBytes());
+        ResponseEntity<?> resp = controller.uploadScroll(file, "name", 1L, new UsernamePasswordAuthenticationToken("u","p", java.util.List.of()));
+        assertEquals(201, resp.getStatusCode().value());
+    }
+
+    @Test
+    void previewScroll_unauthenticatedToken_returns401() {
+        assertEquals(401, controller.previewScroll(1L, new UsernamePasswordAuthenticationToken("u","p")).getStatusCode().value());
+    }
+
+    @Test
+    void downloadScroll_unauthenticatedToken_returns401() {
+        assertEquals(401, controller.downloadScroll(1L, new UsernamePasswordAuthenticationToken("u","p")).getStatusCode().value());
+    }
+
+    @Test
+    void updateScroll_unauthenticatedToken_returns401() {
+        assertEquals(401, controller.updateScroll(1L, "n", 1L, new UsernamePasswordAuthenticationToken("u","p")).getStatusCode().value());
+    }
+
+    @Test
+    void getAdminScrollStats_unauthenticatedToken_returns401() {
+        assertEquals(401, controller.getAdminScrollStats(new UsernamePasswordAuthenticationToken("u","p")).getStatusCode().value());
+    }
 }
+
