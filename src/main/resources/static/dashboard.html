@@ -44,10 +44,6 @@
         
         // get username and user type from localStorage
         const storedUsername = localStorage.getItem('username');
-        const scrollsDisplay = document.getElementById('scrolls-display');
-        if (scrollsDisplay) {
-            scrollsDisplay.innerHTML = '';
-        }
         const userType = localStorage.getItem('userType');
         if (storedUsername) {
             document.getElementById('current-username').textContent = storedUsername;
@@ -78,6 +74,13 @@
         } else {
             document.getElementById('user-type').textContent = 'Unknown';
         }
+
+        // Auto load all scrolls after page is ready; do not clear previous list explicitly
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof searchScrolls === 'function') {
+                searchScrolls();
+            }
+        });
         
         // Function to include JWT in fetch requests
         function authenticatedFetch(url, options = {}) {
