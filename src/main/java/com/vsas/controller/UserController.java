@@ -165,8 +165,12 @@ public class UserController {
         userUpdateInfo.setPhone(userDto.getPhone());
         userUpdateInfo.setCustomIdKey(userDto.getCustomIdKey());
         
-        User updatedUser = userService.updateUserProfile(id, userUpdateInfo);
-        return ResponseEntity.ok(convertToDto(updatedUser));
+        try {
+            User updatedUser = userService.updateUserProfile(id, userUpdateInfo);
+            return ResponseEntity.ok(convertToDto(updatedUser));
+        } catch (com.vsas.exception.UserAlreadyExistsException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
     }
 
     @DeleteMapping("/{id}")
