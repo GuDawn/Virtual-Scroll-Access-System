@@ -313,12 +313,27 @@
                                 ? scroll.uploader.id
                                 : scroll.uploaderId;
 
-                            const canDelete = isAdmin || (uploaderId != null && String(uploaderId) === String(user.id));
+                            const isOwner = (uploaderId != null && String(uploaderId) === String(user.id));
+                            const canDelete = isAdmin || isOwner;
                             if (canDelete && lis[idx]) {
                                 const btn = document.createElement('button');
                                 btn.textContent = 'Delete';
                                 btn.onclick = function () { deleteScroll(scroll.id); };
                                 lis[idx].appendChild(btn);
+                            }
+                            // Owner-only Edit button (rename)
+                            if (isOwner && lis[idx]) {
+                                const ebtn = document.createElement('button');
+                                ebtn.textContent = 'Edit';
+                                ebtn.onclick = function(){ promptEditScroll(scroll.id, scroll.name); };
+                                lis[idx].appendChild(ebtn);
+                            }
+                            // Owner-only Edit Content (text/code)
+                            if (isOwner && lis[idx]) {
+                                const cbtn = document.createElement('button');
+                                cbtn.textContent = 'Edit Content';
+                                cbtn.onclick = function(){ editContent(scroll.id, scroll.name); };
+                                lis[idx].appendChild(cbtn);
                             }
                         });
                     })
@@ -361,6 +376,27 @@
             .catch(error => {
                 alert('Download failed: ' + error.message);
             });
+        }
+
+        // Edit (rename) scroll — owner only
+        function promptEditScroll(scrollId, currentName){
+            ensureCurrentUser()
+                .then(user => {
+                    const newName = prompt('New name for "'+ currentName +'"', currentName);
+                    if (newName == null) return; // cancelled
+                    const trimmed = newName.trim();
+                    if (!trimmed || trimmed === currentName) return;
+                    const url = '/api/scrolls/' + encodeURIComponent(scrollId)
+                              + '?newName=' + encodeURIComponent(trimmed)
+                              + '&requestingUserId=' + encodeURIComponent(user.id);
+                    return authenticatedFetch(url, { method: 'PUT' });
+                })
+                .then(res => {
+                    if (!res) return;
+                    if (!res.ok) throw new Error('Update failed');
+                    if (typeof searchScrolls === 'function') searchScrolls();
+                })
+                .catch(err => alert('Edit failed: ' + err.message));
         }
 
         // load all scrolls on page load
@@ -428,11 +464,62 @@
         }
         function closePreview(){ var m=document.getElementById('preview-modal'); if(m) m.style.display='none'; }
 
+        // Edit textual content modal
+        function ensureEditor(){
+            let m = document.getElementById('edit-modal');
+            if (!m) {
+                m = document.createElement('div'); m.id='edit-modal'; m.className='modal';
+                m.innerHTML = '<div class="modal-content">\
+                  <div class="modal-header"><h3 id="edit-title">Edit Content</h3>\
+                  <button onclick="closeEditor()">X</button></div>\
+                  <textarea id="edit-area" style="width:100%;height:300px"></textarea>\
+                  <div style="margin-top:8px;text-align:right">\
+                    <button onclick="saveContent()">Save</button>\
+                  </div></div>';
+                document.body.appendChild(m);
+            }
+            return m;
+        }
+        function closeEditor(){ var m=document.getElementById('edit-modal'); if(m) m.style.display='none'; }
+        let __editing = { id:null };
+        function editContent(scrollId, name){
+            const token = getJwtToken(); if(!token) { window.location.href='/login.html'; return; }
+            __editing.id = scrollId;
+            ensureEditor();
+            document.getElementById('edit-title').textContent = 'Edit Content - ' + name;
+            fetch('/api/scrolls/'+scrollId+'/content', { headers: { 'Authorization': 'Bearer ' + token }})
+              .then(r=>{ if(r.status===415) throw new Error('Not a textual file'); if(!r.ok) throw new Error('Load failed'); return r.text(); })
+              .then(t=>{ document.getElementById('edit-area').value = t; document.getElementById('edit-modal').style.display='flex'; })
+              .catch(e=> alert(e.message));
+        }
+        function saveContent(){
+            const token = getJwtToken(); if(!token) { window.location.href='/login.html'; return; }
+            const id = __editing.id; if(!id) return;
+            const body = document.getElementById('edit-area').value || '';
+            fetch('/api/scrolls/'+id+'/content', { method:'PUT', headers:{ 'Authorization':'Bearer '+token, 'Content-Type':'text/plain' }, body })
+              .then(r=>{ if(!r.ok) throw new Error(r.status===415?'Unsupported type':(r.status===413?'Too large':'Save failed')); closeEditor(); })
+              .catch(e=> alert(e.message));
+        }
+
         function loadUsers() {
             authenticatedFetch('/api/users')
             .then(r=> r.ok?r.json():Promise.reject(new Error('Failed to load users')))
             .then(users => {
-                let html = '<h3>Users</h3><table><thead><tr><th>ID</th><th>Username</th><th>Type</th><th>Actions</th></tr></thead><tbody>';
+                let html = '<h3>Users</h3>'+
+                  '<div style="margin:8px 0;padding:8px;border:1px solid #ddd;">'+
+                  '<strong>Add User</strong> '+
+                  '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">'+
+                  '<input id="au-username" placeholder="Username">'+
+                  '<input id="au-password" type="password" placeholder="Password (≥8, A/a/0-9)">'+
+                  '<input id="au-email" placeholder="Email">'+
+                  '<input id="au-fullname" placeholder="Full name">'+
+                  '<input id="au-phone" placeholder="Phone">'+
+                  '<input id="au-customid" placeholder="Custom ID Key">'+
+                  '<select id="au-type"><option value="GENERAL">GENERAL</option><option value="ADMIN">ADMIN</option></select>'+
+                  '<button onclick="adminCreateUser()">Create</button>'+
+                  '<span id="au-result" style="margin-left:8px;color:#666"></span>'+
+                  '</div></div>'+
+                  '<table><thead><tr><th>ID</th><th>Username</th><th>Type</th><th>Actions</th></tr></thead><tbody>';
                 users.forEach(u => {
                     const target = (u.userType==='ADMIN'?'GENERAL':'ADMIN');
                     html += '<tr><td>'+u.id+'</td><td>'+u.username+'</td><td>'+u.userType+'</td>'+
@@ -448,6 +535,32 @@
             authenticatedFetch('/api/users/'+id+'/type?userType='+encodeURIComponent(t), { method:'PATCH' })
             .then(r=>{ if(!r.ok) throw new Error('Failed to set type'); loadUsers(); })
             .catch(e=>alert(e.message));
+        }
+        function adminCreateUser(){
+            ensureCurrentUser().then(curr => {
+                if (curr.userType !== 'ADMIN') { alert('Only ADMIN can create users'); return; }
+                const username = document.getElementById('au-username').value.trim();
+                const password = document.getElementById('au-password').value;
+                const email = document.getElementById('au-email').value.trim();
+                const fullName = document.getElementById('au-fullname').value.trim();
+                const phone = document.getElementById('au-phone').value.trim();
+                const customIdKey = document.getElementById('au-customid').value.trim();
+                const userType = document.getElementById('au-type').value;
+                const resEl = document.getElementById('au-result');
+                if (!username || !password) { resEl.textContent='Username/Password required'; return; }
+                const dto = { username, password, email, fullName, phone, customIdKey };
+                authenticatedFetch('/api/users/admin/create?userType='+encodeURIComponent(userType),{
+                    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(dto)
+                })
+                .then(r=>{
+                    if (r.status === 201) { resEl.textContent='Created'; loadUsers(); }
+                    else if (r.status === 409) { resEl.textContent='Username or Custom ID already exists'; }
+                    else if (r.status === 400) { resEl.textContent='Bad request'; }
+                    else if (r.status === 401 || r.status === 403) { resEl.textContent='Not authorized'; }
+                    else { resEl.textContent='Create failed'; }
+                })
+                .catch(e=>{ resEl.textContent=e.message; });
+            });
         }
         function adminDeleteUser(id){
             authenticatedFetch('/api/users/'+id, { method:'DELETE' })
