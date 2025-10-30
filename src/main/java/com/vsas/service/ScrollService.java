@@ -162,4 +162,73 @@ public class ScrollService {
         LocalDateTime startDT = (start == null) ? null : start.atStartOfDay();
         return scrollRepository.searchPaged(nameParam, uploaderId, scrollId, startDT, pageable);
     }
+
+    /**
+     * Returns text content of a scroll file. Owner-only for editing workflow.
+     */
+    public String readTextContent(Long scrollId, Long requestingUserId) {
+        Scroll scroll = scrollRepository.findById(scrollId)
+                .orElseThrow(() -> new ResourceNotFoundException("Scroll not found with id: " + scrollId));
+        User requester = userRepository.findById(requestingUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Requesting user not found with id: " + requestingUserId));
+        if (!scroll.getUploader().getId().equals(requestingUserId)) {
+            throw new SecurityException("User does not have permission to read content of this scroll.");
+        }
+        java.nio.file.Path file = java.nio.file.Paths.get(scroll.getFilePath());
+        if (!isTextual(file)) {
+            throw new UnsupportedOperationException("Not a textual file");
+        }
+        try {
+            return java.nio.file.Files.readString(file);
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Replaces text content of a scroll file (owner-only). Limits to ~1MB.
+     */
+    public void replaceTextContent(Long scrollId, String text, Long requestingUserId) {
+        Scroll scroll = scrollRepository.findById(scrollId)
+                .orElseThrow(() -> new ResourceNotFoundException("Scroll not found with id: " + scrollId));
+        User requester = userRepository.findById(requestingUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Requesting user not found with id: " + requestingUserId));
+        if (UserType.GUEST.equals(requester.getUserType())) {
+            throw new SecurityException("Guest users cannot edit scrolls.");
+        }
+        if (!scroll.getUploader().getId().equals(requestingUserId)) {
+            throw new SecurityException("User does not have permission to edit this scroll.");
+        }
+        java.nio.file.Path file = java.nio.file.Paths.get(scroll.getFilePath());
+        if (!isTextual(file)) {
+            throw new UnsupportedOperationException("Not a textual file");
+        }
+        byte[] bytes = text == null ? new byte[0] : text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (bytes.length > 1_048_576) { // 1MB
+            throw new IllegalArgumentException("Content too large");
+        }
+        try {
+            java.nio.file.Files.writeString(file, text == null ? "" : text, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private boolean isTextual(java.nio.file.Path path) {
+        try {
+            String ct = java.nio.file.Files.probeContentType(path);
+            if (ct != null) {
+                if (ct.startsWith("text/")) return true;
+                if (ct.equalsIgnoreCase("application/json") ||
+                        ct.equalsIgnoreCase("application/javascript") ||
+                        ct.equalsIgnoreCase("application/xml") ||
+                        ct.equalsIgnoreCase("application/yaml") ||
+                        ct.equalsIgnoreCase("application/x-yaml")) return true;
+            }
+        } catch (java.io.IOException ignore) {}
+        String fn = path.getFileName().toString().toLowerCase();
+        String[] exts = {".txt",".md",".markdown",".json",".yaml",".yml",".xml",".csv",".js",".ts",".java",".py",".css",".html",".htm"};
+        for (String e : exts) if (fn.endsWith(e)) return true;
+        return false;
+    }
 }
